@@ -8,6 +8,8 @@ export interface ViewMeta {
    * By default a view is public, and a form asks for the permission to create or update its model.
    */
   requires?: string;
+  /** Whose stylesheet it uses: the `ui.css` of the app, which is the default, or the one of Sprout with `ui.theme`. */
+  styles?: "app" | "sprout";
 }
 
 /** Use it with `satisfies FormMeta<typeof Invoice>`, so TypeScript checks the names of the fields. */
@@ -17,7 +19,7 @@ export interface FormMeta<M extends ModelClass<any> = ModelClass<any>> extends V
   fields: readonly FieldKey<M["prototype"]>[];
 }
 
-const known = new Set(["title", "lang", "requires", "model", "fields"]);
+const known = new Set(["title", "lang", "requires", "styles", "model", "fields"]);
 
 /**
  * The meta of a view plus the ones of the views it extends, so a view can't lose by accident
@@ -35,6 +37,9 @@ export const metaOf = <M extends ViewMeta>(view: { name: string; meta: M }): M =
   if (unknown) throw new Error(`"${unknown}" is not a valid key in the meta of ${view.name}`);
   if (meta.requires !== undefined && !/^(public|login|superuser|\w+\.\w+)$/.test(meta.requires)) {
     throw new Error(`${view.name} requires "${meta.requires}", which is not a permission, "login", "superuser" or "public"`);
+  }
+  if (meta.styles !== undefined && !["app", "sprout"].includes(meta.styles)) {
+    throw new Error(`The styles of ${view.name} are "${meta.styles}", which is not "app" or "sprout"`);
   }
   return meta;
 };

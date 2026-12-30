@@ -10,6 +10,7 @@
     "**/*.ts",
     "**/*.tsx",
     "cli.mjs",
+    "ui/theme.css",
     "tsconfig.json",
     "!tests",
     "!vitest.config.ts"
@@ -21,9 +22,11 @@
     "./models": "./models/index.ts",
     "./models/fields": "./models/fields/index.ts",
     "./views": "./views/index.ts",
-    "./ui": "./ui/index.ts"
+    "./ui": "./ui/index.ts",
+    "./ui/theme.css": "./ui/theme.css"
   },
   "scripts": {
+    "build:css": "node ui/build.mjs",
     "test": "vitest run"
   },
   "dependencies": {

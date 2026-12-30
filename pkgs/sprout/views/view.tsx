@@ -2,6 +2,8 @@ import type { Context, Handler } from "hono";
 import { html } from "hono/html";
 import type { JSX } from "hono/jsx/jsx-runtime";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
+import { stylesheet } from "../ui";
+import { favicon } from "../ui/components/logo";
 import BaseTemplate from "../ui/templates/base";
 import type Auth from "../auth/auth";
 import type { Access } from "../auth/auth";
@@ -98,10 +100,18 @@ export class View {
 
   protected async page(c: Context, status: ContentfulStatusCode = 200): Promise<Response> {
     const content = await this.render(c);
+    const { ui } = settingsOf(c);
+    const own = metaOf(this.constructor as typeof View).styles === "sprout";
+    const styles = (own ? [stylesheet, ui.theme] : [ui.css]).filter((url) => url !== undefined);
 
     return c.html(
       html`<!DOCTYPE html>${(
-        <BaseTemplate title={this.title} lang={this.lang}>
+        <BaseTemplate
+          title={own ? `${this.title} · Sprout` : this.title}
+          lang={this.lang}
+          styles={styles}
+          icon={own ? favicon : undefined}
+        >
           {content}
         </BaseTemplate>
       )}`,

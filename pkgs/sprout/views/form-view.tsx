@@ -1,63 +1,13 @@
 import type { Context } from "hono";
 import type { JSX } from "hono/jsx/jsx-runtime";
-import type { FormField } from "../forms";
 import Form from "../forms/form";
 import type { Submission } from "../forms/form";
 import { messagesFor } from "../forms/messages";
 import type { Model, Row } from "../models";
 import { settingsOf } from "../settings";
+import { Alert, Button, Field } from "../ui";
 import { metaOf, type FormMeta } from "./meta";
 import { View, wantsJson } from "./view";
-
-const Checkboxes = ({ field }: { field: FormField }) => {
-  const groups = Map.groupBy(field.choices ?? [], ({ group }) => group);
-  return (
-    <fieldset id={String(field.attributes.id)}>
-      <legend>{field.label}</legend>
-      {[...groups].map(([group, choices]) => (
-        <p>
-          {group && <b>{group}: </b>}
-          {choices.map(({ value, label, selected }) => (
-            <label>
-              <input type="checkbox" name={field.name} value={value} checked={selected} /> {label}{" "}
-            </label>
-          ))}
-        </p>
-      ))}
-    </fieldset>
-  );
-};
-
-const Control = ({ field }: { field: FormField }) => {
-  if (!field.choices) return <input {...field.attributes} />;
-  return (
-    <select {...field.attributes}>
-      <option value="">—</option>
-      {field.choices.map(({ value, label, selected }) => (
-        <option value={value} selected={selected}>
-          {label}
-        </option>
-      ))}
-    </select>
-  );
-};
-
-const Field = ({ field }: { field: FormField }) => {
-  const id = String(field.attributes.id);
-  return (
-    <div>
-      {field.multiple ? (
-        <Checkboxes field={field} />
-      ) : (
-        <>
-          <label for={id}>{field.label}</label> <Control field={field} />
-        </>
-      )}
-      {field.help && <small id={`${id}-help`}>{field.help}</small>}
-      {field.errors.length > 0 && <strong id={`${id}-errors`}>{field.errors.join(". ")}</strong>}
-    </div>
-  );
-};
 
 /**
  * Creates or edits a record with a form. It answers GET and POST, so register it with `urls.all()`.
@@ -89,25 +39,36 @@ export class FormView extends View {
     throw new Error(`${this.constructor.name} must implement success()`);
   }
 
-  /** Basic HTML, without styles. Override it to use another one with `this.form`. */
+  /** The page. Override it to put `this.renderForm()` in a layout, or to use another HTML with `this.form`. */
   render(_c: Context): JSX.Element | Promise<JSX.Element> {
+    return <main class="mx-auto max-w-lg p-4 md:p-8">{this.renderForm()}</main>;
+  }
+
+  /** The title and the form, with the components of `@kevolution/sprout/ui`. Without a stylesheet they are basic HTML. */
+  protected renderForm(): JSX.Element {
+    const { errors, fields } = this.form;
+    const wrong = fields.find((field) => field.errors.length > 0);
+
     return (
-      <>
-        <h1>{this.title}</h1>
-        <form method="post" novalidate>
-          {this.form.errors.length > 0 && (
-            <ul role="alert">
-              {this.form.errors.map((error) => (
-                <li>{error}</li>
+      <div class="grid max-w-lg gap-6">
+        <h1 class="text-2xl font-semibold text-balance break-words">{this.title}</h1>
+        {/* What is saved is rarely about who writes it, so the browser shouldn't suggest their data. */}
+        <form method="post" novalidate autocomplete="off" class="grid gap-6">
+          {errors.length > 0 && (
+            <Alert variant="destructive">
+              {errors.map((error) => (
+                <p>{error}</p>
               ))}
-            </ul>
+            </Alert>
           )}
-          {this.form.fields.map((field) => (
-            <Field field={field} />
+          {fields.map((field) => (
+            <Field field={field} autofocus={field === wrong} />
           ))}
-          <button type="submit">{messagesFor(this.lang).submit}</button>
+          <Button type="submit" class="justify-self-start">
+            {messagesFor(this.lang).submit}
+          </Button>
         </form>
-      </>
+      </div>
     );
   }
 
