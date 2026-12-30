@@ -1,5 +1,5 @@
 {
-  "private": false,
+  "private": true,
   "dependencies": {
     "hono": "^5.0.0"
   }

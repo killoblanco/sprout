@@ -3,6 +3,11 @@
   "version": "0.0.1",
   "private": false,
   "type": "module",
+  "files": [
+    "**/*.ts",
+    "**/*.tsx",
+    "tsconfig.json"
+  ],
   "exports": {
     ".": "./index.ts",
     "./forms": "./forms/index.ts",
@@ -10,6 +15,9 @@
     "./models/fields": "./models/fields/index.ts",
     "./views": "./views/index.ts",
     "./ui": "./ui/index.ts"
+  },
+  "peerDependencies": {
+    "hono": "^5.0.0"
   },
   "devDependencies": {
     "hono": "^5.0.0"
