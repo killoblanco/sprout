@@ -4,3 +4,5 @@ packages:
 allowBuilds:
   esbuild: true
   workerd: true
+  # Only needed to watch files, and it brings its binaries already built.
+  '@parcel/watcher': false

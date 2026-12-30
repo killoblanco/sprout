@@ -36,7 +36,9 @@
     "hono": "^5.0.0"
   },
   "devDependencies": {
+    "@tailwindcss/cli": "4.3.5",
     "hono": "^5.0.0",
+    "tailwindcss": "4.3.5",
     "vitest": "5.1.2"
   }
 }
