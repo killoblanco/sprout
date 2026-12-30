@@ -13,7 +13,11 @@ export class Cliente extends Model {
   static table = "cliente";
 
   nombre = new TextField({ min: 1, max: 80 });
-  nit = new NitField({ unique: true });
+  nit = new NitField({ unique: true, label: "NIT", help: "Con dígito de verificación: 900123456-7" });
+
+  toString() {
+    return this.nombre;
+  }
 }
 
 export class Proyecto extends Model {
@@ -21,12 +25,16 @@ export class Proyecto extends Model {
 
   nombre = new TextField({ min: 1, max: 80 });
   cliente = new BelongsTo(() => Cliente);
+
+  toString() {
+    return this.nombre;
+  }
 }
 
 export class Factura extends Model {
   static table = "factura";
 
-  numero = new TextField({ max: 20, unique: true });
+  numero = new TextField({ max: 20, unique: true, label: "Número" });
   total = new MoneyField({ min: 0 });
   estado = new ChoiceField(["borrador", "enviada", "pagada"], { default: "borrador" });
   creada = new DateTimeField({ default: () => new Date() });
