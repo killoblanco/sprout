@@ -33,23 +33,33 @@ class Sprout {
       setSettings(c, settings);
       await next();
     });
-    // Before the CSRF protection: Better Auth checks the origin itself, and some of its requests come from other sites.
-    if (settings.auth) app.on(["GET", "POST"], `${settings.auth.basePath}/*`, (c) => settings.auth!.handle(c));
+    if (settings.auth) this.mountAuthApi(app, settings.auth);
     app.use(csrf());
+    this.mountStyles(app);
+    if (urls) app.route("", urls);
+    if (settings.auth) this.mountAuthViews(app);
+
+    return app;
+  }
+
+  /** Goes before the CSRF protection: Better Auth checks the origin itself, and some of its requests come from other sites. */
+  private mountAuthApi<E extends Env>(app: Hono<E>, auth: Auth) {
+    app.on(["GET", "POST"], `${auth.basePath}/*`, (c) => auth.handle(c));
+  }
+
+  private mountStyles<E extends Env>(app: Hono<E>) {
     app.get(stylesheetPath, (c) => {
       // Without its version, a browser could keep an old one forever.
       const cache = c.req.query("v") === version ? "public, max-age=31536000, immutable" : "no-cache";
       return c.body(css, 200, { "Content-Type": "text/css; charset=utf-8", "Cache-Control": cache });
     });
-    if (urls) app.route("", urls);
-    // After the ones of the app, which can replace them.
-    if (settings.auth) {
-      app.all("/login", LoginView.handler);
-      app.all("/logout", LogoutView.handler);
-      app.route("/admin", adminUrls);
-    }
+  }
 
-    return app;
+  /** Goes after the urls of the app, which can replace these. */
+  private mountAuthViews<E extends Env>(app: Hono<E>) {
+    app.all("/login", LoginView.handler);
+    app.all("/logout", LogoutView.handler);
+    app.route("/admin", adminUrls);
   }
 }
 
