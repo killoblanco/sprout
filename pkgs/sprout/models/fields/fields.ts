@@ -1,5 +1,6 @@
 import { integer, text } from "drizzle-orm/sqlite-core";
 import { z } from "zod";
+import { messagesFor } from "../../forms/messages";
 import Field, { field, type Defaulted, type FieldOptions, type Locale } from "./field";
 import { fromLocalTime, toLocalTime } from "./time-zone";
 
@@ -82,6 +83,11 @@ export const MoneyField = field(
     override format(cents: number, { lang }: Locale) {
       return new Intl.NumberFormat(lang, { minimumFractionDigits: 2, useGrouping: false }).format(cents / 100);
     }
+
+    override display(cents: number, { lang }: Locale) {
+      // "always", because Spanish writes 1500,50 but 15.000,50, which is hard to compare in a column.
+      return new Intl.NumberFormat(lang, { minimumFractionDigits: 2, useGrouping: "always" }).format(cents / 100);
+    }
   },
 );
 
@@ -101,6 +107,10 @@ export const BooleanField = field(
 
     override parse(text: string) {
       return text !== "false";
+    }
+
+    override display(value: boolean, { lang }: Locale) {
+      return messagesFor(lang)[value ? "yes" : "no"];
     }
   },
 );
@@ -125,6 +135,10 @@ export const DateTimeField = field(
 
     override format(date: Date, { timeZone }: Locale) {
       return toLocalTime(date, timeZone);
+    }
+
+    override display(date: Date, { lang, timeZone }: Locale) {
+      return new Intl.DateTimeFormat(lang, { dateStyle: "medium", timeStyle: "short", timeZone }).format(date);
     }
   },
 );

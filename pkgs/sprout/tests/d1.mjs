@@ -17,4 +17,18 @@ const prepare = (sql) => {
   return statement([]);
 };
 
-export const env = { DB: { prepare }, BETTER_AUTH_SECRET: "only-for-tests-0123456789-abcdefghij" };
+// As in D1, all of them or none.
+const batch = async (statements) => {
+  sqlite.exec("BEGIN");
+  try {
+    const results = [];
+    for (const statement of statements) results.push(await statement.all());
+    sqlite.exec("COMMIT");
+    return results;
+  } catch (error) {
+    sqlite.exec("ROLLBACK");
+    throw error;
+  }
+};
+
+export const env = { DB: { prepare, batch }, BETTER_AUTH_SECRET: "only-for-tests-0123456789-abcdefghij" };

@@ -1,5 +1,5 @@
 import { beforeEach, expect, test } from "vitest";
-import { Model } from "../models";
+import { type ListOptions, Model } from "../models";
 import { ChoiceField, TextField } from "../models/fields";
 import { Cliente, Factura } from "./models";
 import { resetDatabase } from "./setup";
@@ -116,3 +116,64 @@ export const types = async () => {
   // @ts-expect-error: `static meta` is missing
   await SinTabla.get(1);
 };
+
+test("lists in order, by pages and counting", async () => {
+  const ana = await Cliente.create({ nombre: "Ana", nit: "900123456-1" });
+  const alvaro = await Cliente.create({ nombre: "álvaro", nit: "900123456-2" });
+  for (const [numero, total, cliente] of [["1", 300, ana], ["2", 100, alvaro], ["3", 300, ana], ["4", 200, alvaro]] as const) {
+    await Factura.create({ numero, total, clienteId: cliente.id });
+  }
+  const numeros = async (options: ListOptions<Factura>) => (await Factura.list({}, options)).map(({ numero }) => numero).join("");
+
+  expect(await numeros({ sort: "total" })).toBe("2413");
+  // With the same total, the latest first.
+  expect(await numeros({ sort: "-total" })).toBe("3142");
+  expect(await numeros({ sort: "cliente.nombre" })).toBe("2413");
+  expect(await numeros({ sort: "-total", limit: 2, offset: 1 })).toBe("14");
+  expect(await numeros({ offset: 3 })).toBe("4");
+  expect(await Factura.count()).toBe(4);
+  expect(await Factura.count({ clienteId: ana.id })).toBe(2);
+  // @ts-expect-error: the text of a relation is not in the database
+  await expect(Factura.list({}, { sort: "cliente" })).rejects.toThrow("can't be sorted");
+  // @ts-expect-error
+  await expect(Factura.list({}, { sort: "nada" })).rejects.toThrow('no field "nada"');
+});
+
+test("searches without accents or capitals, also in relations", async () => {
+  const jose = await Cliente.create({ nombre: "José Ñáñez", nit: "900123456-1", nota: "100%_seguro" });
+  const ana = await Cliente.create({ nombre: "ANA PÉREZ", nit: "900123456-2" });
+  await Factura.create({ numero: "F-1", total: 1, clienteId: jose.id });
+  await Factura.create({ numero: "F-2", total: 1, clienteId: ana.id });
+  const buscar = async (text: string) => {
+    const search = { text, in: ["nombre", "nit", "nota"] } as const;
+    const found = await Cliente.list({}, { search });
+    expect(await Cliente.count({}, { search })).toBe(found.length);
+    return found.map(({ id }) => id);
+  };
+
+  expect(await buscar("jose")).toEqual([jose.id]);
+  expect(await buscar("JOSÉ nanez")).toEqual([jose.id]);
+  expect(await buscar("pérez ana")).toEqual([ana.id]);
+  expect(await buscar("ana 900123456-1")).toEqual([]);
+  expect(await buscar("%")).toEqual([jose.id]);
+  expect(await buscar("' OR 1=1 --")).toEqual([]);
+  expect(await buscar("a".repeat(60))).toEqual([]);
+  expect(await buscar("  ")).toEqual([jose.id, ana.id]);
+
+  const search = { text: "f- jose", in: ["numero", "cliente.nombre"] } as const;
+  expect(await Factura.list({}, { search })).toMatchObject([{ numero: "F-1" }]);
+  expect(await Factura.count({}, { search })).toBe(1);
+  // Its cents would match, but not what people see.
+  await expect(Factura.list({}, { search: { text: "1", in: ["total"] } })).rejects.toThrow("can't be searched");
+});
+
+test("the filters of a query add up", async () => {
+  const ana = await Cliente.create({ nombre: "Ana", nit: "900123456-1" });
+  const eva = await Cliente.create({ nombre: "Eva", nit: "900123456-2" });
+  const soloAna = Cliente.where({ nombre: "Ana" });
+  expect(await soloAna.get(ana.id)).toMatchObject({ nombre: "Ana" });
+  expect(await soloAna.get(eva.id)).toBeNull();
+  expect(await soloAna.list({ nombre: "Eva" })).toEqual([]);
+  expect(await soloAna.count()).toBe(1);
+  expect(await Cliente.get(Number("abc"))).toBeNull();
+});

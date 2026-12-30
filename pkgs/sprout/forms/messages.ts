@@ -10,6 +10,8 @@ const catalog = {
     tooSmall: (n: string) => `It must be ${n} or more`,
     tooBig: (n: string) => `It must be ${n} or less`,
     submit: "Save",
+    yes: "Yes",
+    no: "No",
   },
   es: {
     required: "Este campo es obligatorio",
@@ -20,6 +22,8 @@ const catalog = {
     tooSmall: (n: string) => `Debe ser ${n} o más`,
     tooBig: (n: string) => `Debe ser ${n} o menos`,
     submit: "Guardar",
+    yes: "Sí",
+    no: "No",
   },
 };
 

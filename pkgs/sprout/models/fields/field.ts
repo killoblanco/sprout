@@ -49,6 +49,11 @@ abstract class Field<T = unknown> {
     return String(value);
   }
 
+  /** The value as text to read, such as in a list. */
+  display(value: T, locale: Locale): string {
+    return this.format(value, locale);
+  }
+
   /** `schema()` plus the `null` and `default` options. */
   validator(): z.ZodType {
     const { null: nullable, default: value } = this.options;

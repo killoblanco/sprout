@@ -50,5 +50,9 @@ export const ListField = field(
     override format(values: string[]) {
       return values.join(",");
     }
+
+    override display(values: string[]) {
+      return values.join(", ");
+    }
   },
 );

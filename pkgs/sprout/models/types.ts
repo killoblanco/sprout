@@ -48,6 +48,24 @@ export type CreateInput<T> = Omit<Columns<T>, OptionalKey<Columns<T>>> &
 
 export type Filter<T> = Partial<{ id: number } & Columns<T>>;
 
+type IsAny<T> = 0 extends 1 & T ? true : false;
+
+type RelatedPath<T> = {
+  [K in RelationKey<T> & string]: `${K}.${Exclude<FieldKey<NonNullable<T[K]>>, RelationKey<NonNullable<T[K]>>> & string}`;
+}[RelationKey<T> & string];
+
+/** A field, or a field of a relation: `cliente.nombre`. */
+export type FieldPath<T> = IsAny<T> extends true ? string : "id" | (FieldKey<T> & string) | RelatedPath<T>;
+
+/** The ones that the database can sort and search: not a whole relation, whose text is written by its `toString()`. */
+export type ColumnPath<T> = IsAny<T> extends true ? string : Exclude<FieldPath<T>, RelationKey<T>>;
+
+/** A record with every relation loaded. */
+export type FullRow<T> = IsAny<T> extends true ? any : Row<T, RelationKey<T>>;
+
+/** From low to high, or from high to low with `-`. */
+export type Sort<T> = ColumnPath<T> | `-${ColumnPath<T>}`;
+
 /** A stored record. Only the relations in `Loaded` can be read. */
 export type Row<T, Loaded extends PropertyKey = never> = Omit<T, Exclude<RelationKey<T>, Loaded>> &
   RelationIds<T>;
