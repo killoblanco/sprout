@@ -29,7 +29,7 @@ pnpm --filter @kevolution/sprout test
 pnpm --filter @kevolution/sprout exec vitest run -t "loads relations"   # a single test
 ```
 
-They run in Node: `tests/d1.mjs` replaces `cloudflare:workers` with SQLite in memory. The lines marked `@ts-expect-error` in `tests/models.test.ts` are the tests of the model types, and only `typecheck` runs them.
+They run in Node: `tests/d1.mjs` replaces `cloudflare:workers` with SQLite in memory. The lines marked `@ts-expect-error` in `tests/` are the tests of the types, and only `typecheck` runs them.
 
 From `sandbox/`:
 
@@ -50,9 +50,9 @@ The package has no build step: `exports` in `pkgs/sprout/package.json` points st
 
 Request flow:
 
-1. `sandbox/src/index.ts` calls `new Sprout().init({ urls })`, which mounts `urls` on a new Hono app and returns it as the Worker entrypoint.
+1. `sandbox/src/index.ts` calls `new Sprout().init({ urls, timeZone })`, which mounts `urls` on a new Hono app, behind Hono's CSRF protection, and returns it as the Worker entrypoint.
 2. `urls` is a plain Hono instance (`sandbox/src/urls.ts`) that maps paths to `SomeView.handler`.
-3. `View.handler` (`pkgs/sprout/views/view.tsx`) is a static getter returning a Hono handler. It creates a new view per request, awaits `render(c)` and wraps the result in the base template from `ui/templates`.
+3. `View.handler` (`pkgs/sprout/views/view.tsx`) is a static getter returning a Hono handler. It creates a new view per request and calls `respond(c)`, which by default awaits `render(c)` and wraps the result in the base template from `ui/templates`.
 
 Views extend `View` and return JSX from `render()`; the base class throws if it is missing. JSX is Hono's server-side JSX (`hono/jsx`), not React, so files containing it must be `.tsx`.
 
@@ -70,7 +70,17 @@ A model is a class whose properties are fields (see `sandbox/src/models.ts`). Ev
 
 `sprout makemigrations` (`cli.mjs`) loads the models with the Vite of the app and compares them with `migrations/snapshot.json`; the logic is in `migrations/generate.ts`. Nothing reachable from a Worker can import it, because it brings in `drizzle-kit`.
 
-`Form`, `FormView` and `ListView` are still empty classes, and `urls/url.ts` is an empty file.
+### Forms
+
+Forms are headless and always save a model; there are no forms without one. Validation only happens on the server.
+
+- `new Form(Model, { fields })` (`forms/form.ts`) only has data: attributes, choices, values and errors of each field. It is immutable: `open()` and `submit()` return another form, so requests never share state. What is sent and is not in `fields` is ignored.
+- Each `Field` knows its HTML `attributes()` and how to `parse()` and `format()` text, following the `lang` of the view and the `timeZone` of `init()`. `parse()` returns the text as is when it can't read it, and `schema()` rejects it.
+- `FormView` (`views/form-view.tsx`) handles GET and POST, so it is registered with `urls.all()`. Its `render()` is basic HTML meant to be overridden. With `Accept: application/json` it answers the same data as JSON.
+- The messages are in `forms/messages.ts`, in English and Spanish. A message written in the `schema()` of a field wins over them.
+- A relation is shown with the `toString()` of its records.
+
+`ListView` is still an empty class, and `urls/url.ts` is an empty file.
 
 ## Design decisions
 

@@ -2,7 +2,7 @@
 
 A TypeScript web framework for Cloudflare Workers, built on [Hono](https://hono.dev) and inspired by Django.
 
-> **Early development.** Views, routing and models work. Forms, permissions and the admin are not implemented yet, and the package is not on npm.
+> **Early development.** Views, routing, models and forms work. Permissions and the admin are not implemented yet, and the package is not on npm.
 
 ## Example
 
@@ -74,6 +74,35 @@ invoices[0].customer.name; // "Ana"
 ```
 
 Models use the D1 database bound as `DB`. After changing them, write the migration with `sprout makemigrations` and apply it with `cf d1 migrations apply`.
+
+## Forms
+
+A form creates or edits a record of a model. It is validated on the server and saved, and then the person is redirected:
+
+```tsx
+import { Form } from "@kevolution/sprout/forms";
+import { FormView } from "@kevolution/sprout/views";
+import { Invoice } from "./models";
+
+export class NewInvoicePage extends FormView {
+  title = "New invoice";
+  form = new Form(Invoice, { fields: ["number", "total", "customer"] });
+
+  success() {
+    return "/invoices";
+  }
+}
+```
+
+```ts
+urls.all("/invoices/new", NewInvoicePage.handler); // GET shows it, POST saves it
+```
+
+To edit, add `record(c)`, which returns the record, or null to answer 404.
+
+Forms are headless. `FormView` draws basic HTML, and you can replace it in `render()` with the data of `this.form.fields` or `this.form.field("total")`: `label`, `attributes`, `choices` and `errors`. For a frontend in JavaScript, the same URL answers JSON to `Accept: application/json`.
+
+Dates are read in the time zone of the app: `new Sprout().init({ urls, timeZone: "America/Bogota" })`. It is UTC by default.
 
 ## Try it
 
