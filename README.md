@@ -2,7 +2,7 @@
 
 A TypeScript web framework for Cloudflare Workers, built on [Hono](https://hono.dev) and inspired by Django.
 
-> **Early development.** Views, routing, models, forms, authentication and roles work. The admin only manages users and roles for now, and the package is not on npm.
+> **Early development.** Views, routing, models, forms, authentication, roles and UI components work. The admin only manages users and roles for now, and the package is not on npm.
 
 ## Example
 
@@ -102,7 +102,7 @@ urls.all("/invoices/new", NewInvoicePage.handler); // GET shows it, POST saves i
 
 To edit, add `record(c)`, which returns the record, or null to answer 404.
 
-Forms are headless. `FormView` draws basic HTML, and you can replace it in `render()` with the data of `this.form.fields` or `this.form.field("total")`: `label`, `attributes`, `choices` and `errors`. For a frontend in JavaScript, the same URL answers JSON to `Accept: application/json`.
+Forms are headless. `FormView` draws them with the [components](#components) of Sprout, and you can replace that in `render()` with the data of `this.form.fields` or `this.form.field("total")`: `label`, `attributes`, `choices` and `errors`. For a frontend in JavaScript, the same URL answers JSON to `Accept: application/json`.
 
 Dates are read in the time zone of the app: `new Sprout().init({ urls, timeZone: "America/Bogota" })`. It is UTC by default.
 
@@ -147,6 +147,74 @@ export class InvoicesPage extends View {
 ```
 
 A view without `requires` is public. Hashing passwords takes more CPU than the free plan of Workers allows, so deploying it needs the paid one.
+
+## Components
+
+`@kevolution/sprout/ui` has components with the look of [shadcn/ui](https://ui.shadcn.com). They are written as in React, but run on the server and send no JavaScript:
+
+```tsx
+import { Button, DataTable, Dialog, DialogClose, DialogContent, DialogTitle, DialogTrigger } from "@kevolution/sprout/ui";
+
+<DataTable
+  rows={invoices}
+  empty="There are no invoices yet."
+  columns={[
+    { header: "Number", cell: (invoice) => <a href={`/invoices/${invoice.id}`}>{invoice.number}</a> },
+    { header: "Total", numeric: true, cell: (invoice) => money.format(invoice.total / 100) },
+  ]}
+/>
+
+<Dialog>
+  <DialogTrigger variant="destructive">Delete</DialogTrigger>
+  <DialogContent>
+    <DialogTitle>Delete the invoice?</DialogTitle>
+    <DialogClose>Cancel</DialogClose>
+  </DialogContent>
+</Dialog>
+```
+
+There are also `Alert`, `Badge`, `Card`, `Checkbox`, `DropdownMenu`, `Field`, `Input`, `Label`, `Layout`, `Logo`, `Select`, `Table` and `Textarea`. `variant` and `size` change how they look, and `class` is to place them. `Dialog` needs a browser from 2025 or later; in older ones it doesn't open, and `DropdownMenu` opens in the middle of the page before late 2026.
+
+Using them is optional. They need a stylesheet, which `init()` adds to your views:
+
+```ts
+import { stylesheet } from "@kevolution/sprout/ui";
+
+new Sprout().init({ urls, ui: { css: stylesheet } }); // already compiled: you don't need Tailwind
+```
+
+That stylesheet only has the classes that Sprout uses, so place the components with your own CSS.
+
+If your app uses Tailwind, import the theme in your own CSS and pass its URL instead:
+
+```css
+/* app.css */
+@import "tailwindcss" source(".");
+@import "@kevolution/sprout/ui/theme.css";
+```
+
+```ts
+import css from "./app.css?url";
+
+new Sprout().init({ urls, ui: { css } });
+```
+
+`/admin` and `/login` always use the stylesheet of Sprout. To change their colors, pass another one in `ui.theme`, with the variables of shadcn/ui. By default they are its neutral ones:
+
+```css
+:root {
+  --primary: oklch(0.47 0.12 150);
+  --radius: 0.25rem;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --primary: oklch(0.8 0.15 150);
+  }
+}
+```
+
+Dark mode follows the system, so the `.dark` block of a shadcn/ui theme goes in that media query.
 
 ## Try it
 

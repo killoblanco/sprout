@@ -22,6 +22,12 @@ pnpm --filter sandbox build
 pnpm --filter sandbox run deploy  # deploys to Cloudflare
 ```
 
+After changing a class or the theme in `pkgs/sprout`, compile the stylesheet again; a test fails if you forget:
+
+```sh
+pnpm --filter @kevolution/sprout build:css   # writes ui/stylesheet.ts
+```
+
 Tests of the package, with Vitest (there is no linter):
 
 ```sh
@@ -47,11 +53,11 @@ pnpm exec sprout createsuperuser <id> --local   # without --local it changes the
 
 ## Architecture
 
-The package has no build step: `exports` in `pkgs/sprout/package.json` points straight at the TypeScript source, and each public folder is a subpath (`@kevolution/sprout/views`, `/models`, ...). A new public folder needs an `index.ts` and an `exports` entry.
+The TypeScript of the package has no build step (only `ui/stylesheet.ts` is generated): `exports` in `pkgs/sprout/package.json` points straight at the TypeScript source, and each public folder is a subpath (`@kevolution/sprout/views`, `/models`, ...). A new public folder needs an `index.ts` and an `exports` entry.
 
 Request flow:
 
-1. `sandbox/src/index.ts` calls `new Sprout().init({ urls, models, auth, lang, timeZone })`, which mounts `urls` on a new Hono app, behind Hono's CSRF protection, and returns it as the Worker entrypoint. `settings.ts` carries the options to the views.
+1. `sandbox/src/index.ts` calls `new Sprout().init({ urls, models, auth, ui, lang, timeZone })`, which mounts `urls` on a new Hono app, behind Hono's CSRF protection, and returns it as the Worker entrypoint. `settings.ts` carries the options to the views.
 2. `urls` is a plain Hono instance (`sandbox/src/urls.ts`) that maps paths to `SomeView.handler`.
 3. `View.handler` (`pkgs/sprout/views/view.tsx`) is a static getter returning a Hono handler. It creates a new view per request, checks `meta.requires` and calls `respond(c)`, which by default awaits `render(c)` and wraps the result in the base template from `ui/templates`.
 
@@ -77,7 +83,7 @@ Forms are headless and always save a model; there are no forms without one. Vali
 
 - A `FormView` creates its form from `meta.model` and `meta.fields`. `new Form(Model, { fields })` (`forms/form.ts`) only has data: attributes, choices, values and errors of each field. It is immutable: `open()` and `submit()` return another form, so requests never share state. What is sent and is not in `fields` is ignored.
 - Each `Field` knows its HTML `attributes()` and how to `parse()` and `format()` text, following the `lang` of the view and the `timeZone` of `init()`. `parse()` returns the text as is when it can't read it, and `schema()` rejects it.
-- `FormView` (`views/form-view.tsx`) handles GET and POST, so it is registered with `urls.all()`. Its `render()` is basic HTML meant to be overridden. With `Accept: application/json` it answers the same data as JSON.
+- `FormView` (`views/form-view.tsx`) handles GET and POST, so it is registered with `urls.all()`. Its `render()` can be overridden, to put `renderForm()` in a layout or to use another HTML. With `Accept: application/json` it answers the same data as JSON.
 - The messages are in `forms/messages.ts`, in English and Spanish. A message written in the `schema()` of a field wins over them.
 - A relation is shown with the `toString()` of its records.
 
@@ -94,11 +100,20 @@ Better Auth says who someone is; the roles, which are Sprout's, what they can do
 - Its plugins and social providers are left out of `AuthOptions` until their tables and their closed sign-up are solved.
 - Users are deactivated, not deleted. `Form` options `extra`, `choices` and `save` exist for the admin, which edits things outside the model such as the password.
 
+### UI
+
+The components of `ui/components` look like shadcn/ui, but they are Hono's JSX on the server: no hooks with state, no event handlers and no JavaScript in the browser. `Dialog` and `DropdownMenu` use `<dialog>`, `commandfor` and `popover`. Recent browsers only, so no action of the admin can depend on them alone.
+
+- `variant` and `size` change the look, with plain objects of classes. `class` is only to place a component: there is no `tailwind-merge`, so two classes for the same property clash. Write class names whole; Tailwind doesn't see the ones that are put together. The compiled stylesheet only has the classes that Sprout uses, so `mt-4` in an app without Tailwind may do nothing.
+- There are two stylesheets. `ui/build.css` compiles into `ui/stylesheet.ts`, which `init()` serves at `/_sprout/ui.css` for the views with `meta.styles: "sprout"` (the admin and the login). The other views use `ui.css` of `init()`, if there is one.
+- `ui/theme.css` has the variables, which are the "neutral" ones of shadcn/ui except `--ring` in light mode, and apps with Tailwind import it. Its `@source` lines are the folders whose classes those apps need. A new folder with classes goes there, or in `build.css` if only the admin uses it.
+- `FormField.attributes` already has the `id`, `aria-invalid` and `aria-describedby`; `Field` only draws them.
+
 `ListView` is still an empty class, and `urls/url.ts` is an empty file.
 
 ## Design decisions
 
-- One model definition should also produce the admin. For now `/admin` only has users and roles.
+- One model definition should also produce the admin. For now `/admin` only edits users and roles; its home (`admin/summary.ts`) also counts the records of each model.
 - The names of the framework are in English.
 - Never use `ON DELETE CASCADE`: recreating a parent table during a migration silently deletes its child rows. Cascading deletes will be done by the framework; for now, deleting a record with children fails.
 - D1 ignores `PRAGMA foreign_keys=OFF`, which Drizzle generates. `adaptToD1()` replaces it and adds a check that rolls the migration back if a reference is broken.

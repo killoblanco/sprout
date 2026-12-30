@@ -20,6 +20,8 @@ To log in, write a secret in `.dev.vars` (see `.dev.vars.example`) and create th
 pnpm exec sprout createsuperuser <id> --local
 ```
 
+The styles are in `src/app.css`, which Tailwind compiles.
+
 Bindings are declared in `cloudflare.config.ts`. To generate the `Env` type from it, run:
 
 ```txt
