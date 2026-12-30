@@ -38,6 +38,7 @@ pnpm exec hono routes
 pnpm exec hono request / --runtime vite      # without --runtime vite it can't resolve cloudflare:workers; same for `hono batch`
 pnpm exec sprout makemigrations [name]       # writes migrations/NNNN_name.sql from src/models.ts
 pnpm exec cf d1 migrations apply <id> --local   # <id> is the one of DB in cloudflare.config.ts
+pnpm exec sprout createsuperuser <id> --local   # without --local it changes the real database
 ```
 
 `pnpm --filter sandbox dev` is for humans; don't start it to check your work.
@@ -50,9 +51,9 @@ The package has no build step: `exports` in `pkgs/sprout/package.json` points st
 
 Request flow:
 
-1. `sandbox/src/index.ts` calls `new Sprout().init({ urls, timeZone })`, which mounts `urls` on a new Hono app, behind Hono's CSRF protection, and returns it as the Worker entrypoint.
+1. `sandbox/src/index.ts` calls `new Sprout().init({ urls, models, auth, lang, timeZone })`, which mounts `urls` on a new Hono app, behind Hono's CSRF protection, and returns it as the Worker entrypoint. `settings.ts` carries the options to the views.
 2. `urls` is a plain Hono instance (`sandbox/src/urls.ts`) that maps paths to `SomeView.handler`.
-3. `View.handler` (`pkgs/sprout/views/view.tsx`) is a static getter returning a Hono handler. It creates a new view per request and calls `respond(c)`, which by default awaits `render(c)` and wraps the result in the base template from `ui/templates`.
+3. `View.handler` (`pkgs/sprout/views/view.tsx`) is a static getter returning a Hono handler. It creates a new view per request, checks `meta.requires` and calls `respond(c)`, which by default awaits `render(c)` and wraps the result in the base template from `ui/templates`.
 
 Views extend `View` and return JSX from `render()`; the base class throws if it is missing. JSX is Hono's server-side JSX (`hono/jsx`), not React, so files containing it must be `.tsx`. `metaOf()` (`views/meta.ts`) merges the `static meta` of a view with the ones of the views it extends, and rejects unknown keys.
 
@@ -66,7 +67,7 @@ A model is a class whose properties are fields (see `sandbox/src/models.ts`). Ev
 - What is fixed goes in `static meta`, in models and views. A model must declare its own `meta.table`, because the production build renames classes.
 - A relation `cliente` is stored in `clienteId`, and `cliente` can only be read after `.with("cliente")`, both in types (`Row` in `models/types.ts`) and at runtime.
 
-`models/database.ts` reads the D1 binding `DB`. It is the only file that imports `cloudflare:workers`, and it does so dynamically: `makemigrations` and the tests load the models in Node, where that module doesn't exist.
+`models/database.ts` reads the D1 binding `DB`. It also reads the secret of the sessions, and it is the only file that imports `cloudflare:workers`, and it does so dynamically: `makemigrations` and the tests load the models in Node, where that module doesn't exist.
 
 `sprout makemigrations` (`cli.mjs`) loads the models with the Vite of the app and compares them with `migrations/snapshot.json`; the logic is in `migrations/generate.ts`. Nothing reachable from a Worker can import it, because it brings in `drizzle-kit`.
 
@@ -80,11 +81,24 @@ Forms are headless and always save a model; there are no forms without one. Vali
 - The messages are in `forms/messages.ts`, in English and Spanish. A message written in the `schema()` of a field wins over them.
 - A relation is shown with the `toString()` of its records.
 
+### Authentication and permissions
+
+Better Auth says who someone is; the roles, which are Sprout's, what they can do. `auth: {}` in `init()` enables both, with `/api/auth/*`, `/login`, `/logout` and `/admin`. The app's `urls` are mounted before `/login`, `/logout` and `/admin`, so it can replace them.
+
+- The app exports one model that extends `AuthUser`. `authModels(User)` (`auth/models.ts`) defines the other tables, and `makemigrations` adds them.
+- The permissions come from the models in code: `invoice.view`, `create`, `update`, `delete`, plus `meta.permissions`. The roles that have them are in the database, edited in `/admin` only by superusers. Checking a permission that doesn't exist throws, instead of denying.
+- `meta.requires` of a view is a permission, `"login"`, `"superuser"` or `"public"`. A plain view is public by default; a `FormView` asks for `create`, or `update` if it has `record()`, before loading anything.
+- `auth/auth.ts` is the only file that uses Better Auth in the Worker, with a dynamic import. The user and roles are read on every request, so changes are immediate.
+- Log in through `Auth.signIn()`, never `api.signInEmail()`: only requests to its handler have the limit of attempts.
+- Better Auth stops checking the origin when `NODE_ENV` is `test`, so `disableOriginCheck: false` is explicit.
+- Its plugins and social providers are left out of `AuthOptions` until their tables and their closed sign-up are solved.
+- Users are deactivated, not deleted. `Form` options `extra`, `choices` and `save` exist for the admin, which edits things outside the model such as the password.
+
 `ListView` is still an empty class, and `urls/url.ts` is an empty file.
 
 ## Design decisions
 
-- One model definition should also produce the permissions and the admin. Not implemented yet.
+- One model definition should also produce the admin. For now `/admin` only has users and roles.
 - The names of the framework are in English.
 - Never use `ON DELETE CASCADE`: recreating a parent table during a migration silently deletes its child rows. Cascading deletes will be done by the framework; for now, deleting a record with children fails.
 - D1 ignores `PRAGMA foreign_keys=OFF`, which Drizzle generates. `adaptToD1()` replaces it and adds a check that rolls the migration back if a reference is broken.

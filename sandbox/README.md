@@ -14,6 +14,12 @@ pnpm exec sprout makemigrations
 pnpm exec cf d1 migrations apply <id> --local
 ```
 
+To log in, write a secret in `.dev.vars` (see `.dev.vars.example`) and create the first user:
+
+```txt
+pnpm exec sprout createsuperuser <id> --local
+```
+
 Bindings are declared in `cloudflare.config.ts`. To generate the `Env` type from it, run:
 
 ```txt

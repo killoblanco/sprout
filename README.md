@@ -2,7 +2,7 @@
 
 A TypeScript web framework for Cloudflare Workers, built on [Hono](https://hono.dev) and inspired by Django.
 
-> **Early development.** Views, routing, models and forms work. Permissions and the admin are not implemented yet, and the package is not on npm.
+> **Early development.** Views, routing, models, forms, authentication and roles work. The admin only manages users and roles for now, and the package is not on npm.
 
 ## Example
 
@@ -106,6 +106,48 @@ Forms are headless. `FormView` draws basic HTML, and you can replace it in `rend
 
 Dates are read in the time zone of the app: `new Sprout().init({ urls, timeZone: "America/Bogota" })`. It is UTC by default.
 
+## Users and permissions
+
+Export a model for your users, and pass your models to `init()`:
+
+```ts
+// models.ts
+import { AuthUser } from "@kevolution/sprout/auth";
+
+export class User extends AuthUser {
+  static meta = { table: "user" };
+}
+```
+
+```ts
+// index.ts
+import * as models from "./models";
+
+export default new Sprout().init({ urls, models, auth: {} });
+```
+
+That adds `/login`, `/logout` and `/admin`, on top of [Better Auth](https://better-auth.com), whose options go in `auth`. Sign-up is closed: users are created in `/admin`, or by `sprout createsuperuser` for the first one. It needs a secret of at least 32 characters in `BETTER_AUTH_SECRET`.
+
+Every model has the permissions `invoice.view`, `invoice.create`, `invoice.update` and `invoice.delete`, and can add its own:
+
+```ts
+static meta = { table: "invoice", permissions: { approve: "Approve invoices" } };
+```
+
+Superusers create roles with them in `/admin`, without a deploy. A form asks for the permission it needs by itself, and any other view says it in its meta:
+
+```tsx
+export class InvoicesPage extends View {
+  static meta = { title: "Invoices", requires: "invoice.view" }; // or "login"
+
+  render() {
+    return this.can("invoice.create") ? <a href="/invoices/new">New invoice</a> : <p>Hello, {this.user?.name}</p>;
+  }
+}
+```
+
+A view without `requires` is public. Hashing passwords takes more CPU than the free plan of Workers allows, so deploying it needs the paid one.
+
 ## Try it
 
 You need [Node.js](https://nodejs.org) and [pnpm](https://pnpm.io).
@@ -115,7 +157,9 @@ git clone https://github.com/killoblanco/sprout.git
 cd sprout
 pnpm install
 cd sandbox
+echo "BETTER_AUTH_SECRET=$(openssl rand -base64 32)" > .dev.vars
 pnpm exec cf d1 migrations apply 12585dad-2963-4167-837b-fe54117fa6dd --local
+pnpm exec sprout createsuperuser 12585dad-2963-4167-837b-fe54117fa6dd --local
 pnpm dev
 ```
 
