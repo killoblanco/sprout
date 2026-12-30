@@ -19,7 +19,7 @@ Run from the repo root:
 pnpm install
 pnpm --filter sandbox typecheck   # regenerates the Worker types, then tsc over sandbox AND pkgs/sprout
 pnpm --filter sandbox build
-pnpm --filter sandbox deploy      # deploys to Cloudflare
+pnpm --filter sandbox run deploy  # deploys to Cloudflare
 ```
 
 There is no test runner or linter. Check behaviour with the Hono CLI, from `sandbox/`:

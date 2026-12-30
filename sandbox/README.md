@@ -1,16 +1,16 @@
 ```txt
-npm install
-npm run dev
+pnpm install
+pnpm dev
 ```
 
 ```txt
-npm run deploy
+pnpm run deploy
 ```
 
 Bindings are declared in `cloudflare.config.ts`. To generate the `Env` type from it, run:
 
 ```txt
-npm run typecheck
+pnpm typecheck
 ```
 
 Then pass `Env` as the generic when instantiating `Hono`:
