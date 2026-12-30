@@ -40,8 +40,7 @@ They run in Node: `tests/d1.mjs` replaces `cloudflare:workers` with SQLite in me
 From `sandbox/`:
 
 ```sh
-pnpm exec hono routes
-pnpm exec hono request / --runtime vite      # without --runtime vite it can't resolve cloudflare:workers; same for `hono batch`
+pnpm exec hono request / --runtime vite      # without --runtime vite it can't resolve cloudflare:workers nor app.css; same for `hono batch`. `hono routes` doesn't work here
 pnpm exec sprout makemigrations [name]       # writes migrations/NNNN_name.sql from src/models.ts
 pnpm exec cf d1 migrations apply <id> --local   # <id> is the one of DB in cloudflare.config.ts
 pnpm exec sprout createsuperuser <id> --local   # without --local it changes the real database
@@ -57,9 +56,9 @@ The TypeScript of the package has no build step (only `ui/stylesheet.ts` is gene
 
 Request flow:
 
-1. `sandbox/src/index.ts` calls `new Sprout().init({ urls, models, auth, ui, lang, timeZone })`, which mounts `urls` on a new Hono app, behind Hono's CSRF protection, and returns it as the Worker entrypoint. `settings.ts` carries the options to the views.
+1. `sandbox/src/index.ts` calls `new Sprout().init({ urls, auth, ui, lang, timeZone })`, which mounts `urls` on a new Hono app, behind Hono's CSRF protection, and returns it as the Worker entrypoint. `settings.ts` carries the options to the views. `discover.ts` loads `src/models.ts` and `src/admin.tsx` of the app with the `import.meta.glob` of Vite, so nothing that those files import can import `core.ts`. The options `models` and `admin` replace them, and the tests need them.
 2. `urls` is a plain Hono instance (`sandbox/src/urls.ts`) that maps paths to `SomeView.handler`.
-3. `View.handler` (`pkgs/sprout/views/view.tsx`) is a static getter returning a Hono handler. It creates a new view per request, checks `meta.requires` and calls `respond(c)`, which by default awaits `render(c)` and wraps the result in the base template from `ui/templates`.
+3. `View.handler` (`pkgs/sprout/views/view.tsx`) is a static getter returning a Hono handler. It creates a new view per request, checks what it `requires` and calls `respond(c)`, which by default awaits `render(c)` and wraps the result in the base template from `ui/templates`.
 
 Views extend `View` and return JSX from `render()`; the base class throws if it is missing. JSX is Hono's server-side JSX (`hono/jsx`), not React, so files containing it must be `.tsx`. `metaOf()` (`views/meta.ts`) merges the `static meta` of a view with the ones of the views it extends, and rejects unknown keys.
 
@@ -76,6 +75,15 @@ A model is a class whose properties are fields (see `sandbox/src/models.ts`). Ev
 `models/database.ts` reads the D1 binding `DB`. It also reads the secret of the sessions, and it is the only file that imports `cloudflare:workers`, and it does so dynamically: `makemigrations` and the tests load the models in Node, where that module doesn't exist.
 
 `sprout makemigrations` (`cli.mjs`) loads the models with the Vite of the app and compares them with `migrations/snapshot.json`; the logic is in `migrations/generate.ts`. Nothing reachable from a Worker can import it, because it brings in `drizzle-kit`.
+
+### Lists
+
+- `Query` (`models/query.ts`) is immutable. Its filters add up, so what `where()` leaves out can't come back in `list()`, `get()` or `count()`.
+- `resolvePath()` reads names such as `cliente.nombre`, through one relation at most. A whole relation can't be sorted or searched, because its text is written by `toString()`.
+- `models/search.ts` searches with `instr()` and nested `replace()`, not `LIKE`: D1 rejects patterns of more than 50 bytes, and doesn't know accents. The tests use another SQLite, so try the changes on local D1.
+- `ListView` only accepts from the URL the order of its own columns. It loads only the relations that it shows, because D1 allows 100 columns per result; a `{ header, cell }` loads all of them.
+- `Field.format()` writes for a form, and `display()` for people.
+- `DeleteView` looks for dependents in `settings.models`; `ProtectedError` covers the ones that it doesn't know.
 
 ### Forms
 
@@ -100,6 +108,15 @@ Better Auth says who someone is; the roles, which are Sprout's, what they can do
 - Its plugins and social providers are left out of `AuthOptions` until their tables and their closed sign-up are solved.
 - Users are deactivated, not deleted. `Form` options `extra`, `choices` and `save` exist for the admin, which edits things outside the model such as the password.
 
+### Admin
+
+- `Sprout.mountAdmin()` creates an `Admin` (`admin/admin.tsx`) with what `src/admin.tsx` exports. It finds the `ModelAdmin` classes and creates a `ListView`, two `FormView` and a `DeleteView` for each.
+- `Admin.urls` is the only place that registers views, with `View.guarded("admin.access", ...)`. Never register one without it.
+- `admin.access` is apart from the permissions of the models because an app can show some records to people who must not see all of them.
+- `UserAdmin` and `RoleAdmin` (`admin/auth-admins.tsx`) are only for superusers, whatever the permissions. A plain `ModelAdmin` for users, roles or the tables of Better Auth fails at startup: it could give anyone the superuser flag, or show password hashes.
+- There is a new `ModelAdmin` per request. Its `query()` limits the list, the totals, the form and the deletion.
+- `extraColumns()` receives the whole page of records, so it needs one query instead of one per row.
+
 ### UI
 
 The components of `ui/components` look like shadcn/ui, but they are Hono's JSX on the server: no hooks with state, no event handlers and no JavaScript in the browser. `Dialog` and `DropdownMenu` use `<dialog>`, `commandfor` and `popover`. Recent browsers only, so no action of the admin can depend on them alone.
@@ -109,11 +126,12 @@ The components of `ui/components` look like shadcn/ui, but they are Hono's JSX o
 - `ui/theme.css` has the variables, which are the "neutral" ones of shadcn/ui except `--ring` in light mode, and apps with Tailwind import it. Its `@source` lines are the folders whose classes those apps need. A new folder with classes goes there, or in `build.css` if only the admin uses it.
 - `FormField.attributes` already has the `id`, `aria-invalid` and `aria-describedby`; `Field` only draws them.
 
-`ListView` is still an empty class, and `urls/url.ts` is an empty file.
+`urls/url.ts` is an empty file.
 
 ## Design decisions
 
-- One model definition should also produce the admin. For now `/admin` only edits users and roles; its home (`admin/summary.ts`) also counts the records of each model.
+- The admin is configured apart from the models, with `ModelAdmin`, as in Django. Nothing about it goes in the meta of a model.
+- Installed from npm, Sprout only works if Vite compiles its JSX with `hono/jsx` and doesn't pre-bundle it (`optimizeDeps.exclude`). It has to be solved before publishing; the sandbox doesn't show it, because it is linked.
 - The names of the framework are in English.
 - Never use `ON DELETE CASCADE`: recreating a parent table during a migration silently deletes its child rows. Cascading deletes will be done by the framework; for now, deleting a record with children fails.
 - D1 ignores `PRAGMA foreign_keys=OFF`, which Drizzle generates. `adaptToD1()` replaces it and adds a check that rolls the migration back if a reference is broken.

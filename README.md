@@ -2,7 +2,7 @@
 
 A TypeScript web framework for Cloudflare Workers, built on [Hono](https://hono.dev) and inspired by Django.
 
-> **Early development.** Views, routing, models, forms, authentication, roles and UI components work. The admin only manages users and roles for now, and the package is not on npm.
+> **Early development.** Views, routing, models, forms, lists, authentication, roles, UI components and the admin work. The package is not on npm.
 
 ## Example
 
@@ -71,7 +71,12 @@ await Invoice.create({ number: "A-1", total: 150000, customerId: customer.id });
 
 const invoices = await Invoice.with("customer").list({ customerId: customer.id });
 invoices[0].customer.name; // "Ana"
+
+await Invoice.list({}, { sort: "-total", limit: 10, search: { text: "ana", in: ["customer.name"] } });
+await Invoice.where({ customerId: customer.id }).count();
 ```
+
+Searching ignores accents and capitals, and reads the whole table.
 
 Models use the D1 database bound as `DB`. After changing them, write the migration with `sprout makemigrations` and apply it with `cf d1 migrations apply`.
 
@@ -106,9 +111,35 @@ Forms are headless. `FormView` draws them with the [components](#components) of 
 
 Dates are read in the time zone of the app: `new Sprout().init({ urls, timeZone: "America/Bogota" })`. It is UTC by default.
 
+## Lists
+
+A list has search, order and pages, which go in the URL:
+
+```tsx
+import { type ListMeta, ListView } from "@kevolution/sprout/views";
+
+export class InvoicesPage extends ListView {
+  static meta = {
+    title: "Invoices",
+    model: Invoice,
+    columns: ["number", "customer.name", "total", { header: "Late", cell: (invoice) => (invoice.isLate ? "Yes" : "No") }],
+    search: ["number", "customer.name"],
+    sort: "-total",
+  } satisfies ListMeta<typeof Invoice>;
+
+  link(invoice: { id: number }) {
+    return `/invoices/${invoice.id}`; // where the first column goes
+  }
+}
+```
+
+Override `query(c)` to limit what each person sees: `Invoice.where({ sellerId: this.user!.id })`. With `Accept: application/json` it answers the same records.
+
+`DeleteView` asks for confirmation and deletes the record of `:id`. If others depend on it, it says which ones and deletes nothing.
+
 ## Users and permissions
 
-Export a model for your users, and pass your models to `init()`:
+Export a model for your users from `src/models.ts`, which Sprout loads by itself, and turn on `auth`:
 
 ```ts
 // models.ts
@@ -121,9 +152,7 @@ export class User extends AuthUser {
 
 ```ts
 // index.ts
-import * as models from "./models";
-
-export default new Sprout().init({ urls, models, auth: {} });
+export default new Sprout().init({ urls, auth: {} });
 ```
 
 That adds `/login`, `/logout` and `/admin`, on top of [Better Auth](https://better-auth.com), whose options go in `auth`. Sign-up is closed: users are created in `/admin`, or by `sprout createsuperuser` for the first one. It needs a secret of at least 32 characters in `BETTER_AUTH_SECRET`.
@@ -134,11 +163,11 @@ Every model has the permissions `invoice.view`, `invoice.create`, `invoice.updat
 static meta = { table: "invoice", permissions: { approve: "Approve invoices" } };
 ```
 
-Superusers create roles with them in `/admin`, without a deploy. A form asks for the permission it needs by itself, and any other view says it in its meta:
+Superusers create roles with them in `/admin`, without a deploy. Forms, lists and `DeleteView` ask for the permission they need by themselves, and any other view says it in its meta:
 
 ```tsx
-export class InvoicesPage extends View {
-  static meta = { title: "Invoices", requires: "invoice.view" }; // or "login"
+export class ReportPage extends View {
+  static meta = { title: "Report", requires: "invoice.view" }; // or "login"
 
   render() {
     return this.can("invoice.create") ? <a href="/invoices/new">New invoice</a> : <p>Hello, {this.user?.name}</p>;
@@ -147,6 +176,38 @@ export class InvoicesPage extends View {
 ```
 
 A view without `requires` is public. Hashing passwords takes more CPU than the free plan of Workers allows, so deploying it needs the paid one.
+
+## Admin
+
+Export a `ModelAdmin` for each model from `src/admin.tsx`. Sprout finds them, and `/admin` has their lists, their forms and their deletion:
+
+```tsx
+// admin.tsx
+import { type AdminMeta, ModelAdmin } from "@kevolution/sprout/admin";
+import { Customer, Invoice } from "./models";
+
+export class InvoiceAdmin extends ModelAdmin {
+  static meta = {
+    model: Invoice,
+    title: "Invoices",
+    columns: ["number", "customer", "total"],
+    search: ["number", "customer.name"],
+    sort: "-total",
+    fields: ["number", "customer", "total"],
+  } satisfies AdminMeta<typeof Invoice>;
+}
+
+export class CustomerAdmin extends ModelAdmin {
+  static meta = { model: Customer } satisfies AdminMeta<typeof Customer>; // the rest is optional
+}
+```
+
+- To enter, a role needs the permission `admin.access`, and then the ones of each model.
+- `query(c)` limits the records that someone can see, edit and delete, and `save(values, record, c)` changes how they are saved. Both can use `this.user`.
+- Users and roles are always there, only for superusers. To change them, extend `UserAdmin` or `RoleAdmin`.
+- To change its name or its path, export `class MyAdmin extends Admin` with `static meta = { title: "My company", path: "/panel" }`.
+
+Sprout loads `src/models.ts` and `src/admin.tsx`, or the `index` of a folder with that name. If yours are in another place, pass them to `init()` as `models` and `admin`.
 
 ## Components
 
@@ -173,7 +234,7 @@ import { Button, DataTable, Dialog, DialogClose, DialogContent, DialogTitle, Dia
 </Dialog>
 ```
 
-There are also `Alert`, `Badge`, `Card`, `Checkbox`, `DropdownMenu`, `Field`, `Input`, `Label`, `Layout`, `Logo`, `Select`, `Table` and `Textarea`. `variant` and `size` change how they look, and `class` is to place them. `Dialog` needs a browser from 2025 or later; in older ones it doesn't open, and `DropdownMenu` opens in the middle of the page before late 2026.
+There are also `Alert`, `Badge`, `Card`, `Checkbox`, `DropdownMenu`, `Field`, `Input`, `Label`, `Layout`, `Heading`, `Logo`, `Pagination`, `Select`, `Table` and `Textarea`. `variant` and `size` change how they look, and `class` is to place them. `Dialog` needs a browser from 2025 or later; in older ones it doesn't open, and `DropdownMenu` opens in the middle of the page before late 2026.
 
 Using them is optional. They need a stylesheet, which `init()` adds to your views:
 

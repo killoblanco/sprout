@@ -20,6 +20,8 @@ To log in, write a secret in `.dev.vars` (see `.dev.vars.example`) and create th
 pnpm exec sprout createsuperuser <id> --local
 ```
 
+What `/admin` shows of each model is in `src/admin.tsx`. Sprout loads that file and `src/models.ts` by itself.
+
 The styles are in `src/app.css`, which Tailwind compiles.
 
 Bindings are declared in `cloudflare.config.ts`. To generate the `Env` type from it, run:
