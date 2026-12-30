@@ -1,0 +1,285 @@
+{
+  "dialect": "sqlite",
+  "id": "08a70d90-457f-4d41-a4c2-2debd58d096b",
+  "prevIds": [
+    "a152e1b6-d648-474d-8372-7a3af477b463"
+  ],
+  "version": "7",
+  "ddl": [
+    {
+      "name": "cliente",
+      "entityType": "tables"
+    },
+    {
+      "name": "proyecto",
+      "entityType": "tables"
+    },
+    {
+      "name": "factura",
+      "entityType": "tables"
+    },
+    {
+      "table": "cliente",
+      "name": "id",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": true,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "cliente",
+      "name": "nombre",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "cliente",
+      "name": "nit",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "proyecto",
+      "name": "id",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": true,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "proyecto",
+      "name": "nombre",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "proyecto",
+      "name": "cliente_id",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "factura",
+      "name": "id",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": true,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "factura",
+      "name": "numero",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "factura",
+      "name": "total",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "factura",
+      "name": "estado",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'borrador'",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "factura",
+      "name": "creada",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "factura",
+      "name": "cliente_id",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "factura",
+      "name": "proyecto_id",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "proyecto",
+      "name": "proyecto_cliente_id_idx",
+      "columns": [
+        {
+          "value": "cliente_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "factura",
+      "name": "factura_cliente_id_idx",
+      "columns": [
+        {
+          "value": "cliente_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "factura",
+      "name": "factura_proyecto_id_idx",
+      "columns": [
+        {
+          "value": "proyecto_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "proyecto",
+      "name": "fk_proyecto_cliente_id_cliente_id_fk",
+      "columns": [
+        "cliente_id"
+      ],
+      "tableTo": "cliente",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "factura",
+      "name": "fk_factura_cliente_id_cliente_id_fk",
+      "columns": [
+        "cliente_id"
+      ],
+      "tableTo": "cliente",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "factura",
+      "name": "fk_factura_proyecto_id_proyecto_id_fk",
+      "columns": [
+        "proyecto_id"
+      ],
+      "tableTo": "proyecto",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "cliente",
+      "name": "cliente_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "proyecto",
+      "name": "proyecto_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "factura",
+      "name": "factura_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "cliente",
+      "name": "cliente_nit_unique",
+      "columns": [
+        "nit"
+      ],
+      "nameExplicit": false,
+      "entityType": "uniques"
+    },
+    {
+      "table": "factura",
+      "name": "factura_numero_unique",
+      "columns": [
+        "numero"
+      ],
+      "nameExplicit": false,
+      "entityType": "uniques"
+    }
+  ],
+  "renames": []
+}

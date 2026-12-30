@@ -7,6 +7,13 @@ pnpm dev
 pnpm run deploy
 ```
 
+After changing `src/models.ts`, write the migration and apply it to the local database. The ID is the one of `DB` in `cloudflare.config.ts`:
+
+```txt
+pnpm exec sprout makemigrations
+pnpm exec cf d1 migrations apply <id> --local
+```
+
 Bindings are declared in `cloudflare.config.ts`. To generate the `Env` type from it, run:
 
 ```txt

@@ -1,4 +1,4 @@
-import { defineConfig } from 'cf/config'
+import { bindings, defineConfig } from 'cf/config'
 import * as entrypoint from './src/index.ts' with { type: 'cf-worker' }
 
 export default defineConfig({
@@ -7,10 +7,10 @@ export default defineConfig({
     compatibilityDate: '2026-10-06',
     entrypoint,
     env: {
-      // Declare bindings here with `import { bindings, defineConfig } from 'cf/config'`.
-      // No options are needed for local development:
+      // This ID only exists locally. Replace it with the one from `cf d1 create` before deploying.
+      DB: bindings.d1({ id: '12585dad-2963-4167-837b-fe54117fa6dd' }),
+      // Other bindings; no options are needed for local development:
       // MY_KV: bindings.kv(),
-      // MY_DB: bindings.d1(),
       // MY_BUCKET: bindings.r2(),
       // MY_VAR: bindings.text('my-variable'),
     }

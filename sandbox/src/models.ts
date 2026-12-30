@@ -1,0 +1,35 @@
+import { Model } from "@kevolution/sprout/models";
+import { BelongsTo, ChoiceField, DateTimeField, field, MoneyField, TextField } from "@kevolution/sprout/models/fields";
+
+const NitField = field(
+  class NitField extends TextField.base {
+    schema() {
+      return super.schema().regex(/^\d{9}-\d$/, "NIT inválido");
+    }
+  },
+);
+
+export class Cliente extends Model {
+  static table = "cliente";
+
+  nombre = new TextField({ min: 1, max: 80 });
+  nit = new NitField({ unique: true });
+}
+
+export class Proyecto extends Model {
+  static table = "proyecto";
+
+  nombre = new TextField({ min: 1, max: 80 });
+  cliente = new BelongsTo(() => Cliente);
+}
+
+export class Factura extends Model {
+  static table = "factura";
+
+  numero = new TextField({ max: 20, unique: true });
+  total = new MoneyField({ min: 0 });
+  estado = new ChoiceField(["borrador", "enviada", "pagada"], { default: "borrador" });
+  creada = new DateTimeField({ default: () => new Date() });
+  cliente = new BelongsTo(() => Cliente);
+  proyecto = new BelongsTo(() => Proyecto, { null: true });
+}
