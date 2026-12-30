@@ -1,0 +1,41 @@
+# deps
+node_modules/
+.pnpm-store/
+
+# build
+dist/
+*.tsbuildinfo
+*.tgz
+
+# cloudflare / vite
+.cloudflare/
+.wrangler/
+.vite/
+
+# secrets
+.env*
+.dev.vars*
+!.env.example
+!.dev.vars.example
+
+# tests
+coverage/
+
+# logs
+*.log
+
+# editor / os
+.vscode/*
+!.vscode/extensions.json
+!.vscode/launch.json
+!.vscode/settings.json
+!.vscode/*.code-snippets
+.idea/
+.DS_Store
+
+# claude code (personal)
+**/.claude/settings.local.json
+CLAUDE.local.md
+
+# impeccable (cache)
+**/.impeccable/hook.cache.json

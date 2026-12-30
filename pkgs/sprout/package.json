@@ -1,0 +1,17 @@
+{
+  "name": "@kevolution/sprout",
+  "version": "0.0.1",
+  "private": false,
+  "type": "module",
+  "exports": {
+    ".": "./index.ts",
+    "./forms": "./forms/index.ts",
+    "./models": "./models/index.ts",
+    "./models/fields": "./models/fields/index.ts",
+    "./views": "./views/index.ts",
+    "./ui": "./ui/index.ts"
+  },
+  "devDependencies": {
+    "hono": "^5.0.0"
+  }
+}
