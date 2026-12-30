@@ -22,11 +22,22 @@ pnpm --filter sandbox build
 pnpm --filter sandbox run deploy  # deploys to Cloudflare
 ```
 
-There is no test runner or linter. Check behaviour with the Hono CLI, from `sandbox/`:
+Tests of the package, with Vitest (there is no linter):
+
+```sh
+pnpm --filter @kevolution/sprout test
+pnpm --filter @kevolution/sprout exec vitest run -t "loads relations"   # a single test
+```
+
+They run in Node: `tests/d1.mjs` replaces `cloudflare:workers` with SQLite in memory. The lines marked `@ts-expect-error` in `tests/models.test.ts` are the tests of the model types, and only `typecheck` runs them.
+
+From `sandbox/`:
 
 ```sh
 pnpm exec hono routes
-pnpm exec hono request / --runtime vite   # --runtime vite provides the Cloudflare bindings
+pnpm exec hono request / --runtime vite      # without --runtime vite it can't resolve cloudflare:workers; same for `hono batch`
+pnpm exec sprout makemigrations [name]       # writes migrations/NNNN_name.sql from src/models.ts
+pnpm exec cf d1 migrations apply <id> --local   # <id> is the one of DB in cloudflare.config.ts
 ```
 
 `pnpm --filter sandbox dev` is for humans; don't start it to check your work.
@@ -45,11 +56,27 @@ Request flow:
 
 Views extend `View` and return JSX from `render()`; the base class throws if it is missing. JSX is Hono's server-side JSX (`hono/jsx`), not React, so files containing it must be `.tsx`.
 
-`Model`, `Field`, `Form`, `FormView` and `ListView` are still empty classes, and `urls/url.ts` is an empty file.
+### Models
 
-## Design decisions for the model layer (not implemented yet)
+A model is a class whose properties are fields (see `sandbox/src/models.ts`). Everything is derived from it at runtime, without generated code:
 
-- One model definition should produce the migration, validation, permissions and admin.
-- Models are classes with field instances, plus `static permisos` and `static admin`: `nombre = new TextField({ max: 80 })`.
-- Custom fields: `const NitField = field(class NitField extends TextField.base { ... })`.
-- The database is Cloudflare D1. Never use `ON DELETE CASCADE`: recreating a parent table during a migration silently deletes its child rows. The framework does cascading deletes itself, and migrations must run `foreign_key_check`.
+- `new TextField()` is typed as its value (`string`), but creates a `Field`. `field()` in `models/fields/field.ts` does that; custom fields extend `TextField.base` and are wrapped with it.
+- `fieldsOf(model)` (`models/table.ts`) is the only place that runs the class initializers, to collect the fields. Records are created by `hydrate()` (`models/record.ts`) without running them.
+- `tableOf(model)` turns the fields into a Drizzle table, and `Model.schema` into a Zod schema. `create()` and `save()` always validate with it.
+- `static table` is mandatory because the production build renames classes.
+- A relation `cliente` is stored in `clienteId`, and `cliente` can only be read after `.with("cliente")`, both in types (`Row` in `models/types.ts`) and at runtime.
+
+`models/database.ts` reads the D1 binding `DB`. It is the only file that imports `cloudflare:workers`, and it does so dynamically: `makemigrations` and the tests load the models in Node, where that module doesn't exist.
+
+`sprout makemigrations` (`cli.mjs`) loads the models with the Vite of the app and compares them with `migrations/snapshot.json`; the logic is in `migrations/generate.ts`. Nothing reachable from a Worker can import it, because it brings in `drizzle-kit`.
+
+`Form`, `FormView` and `ListView` are still empty classes, and `urls/url.ts` is an empty file.
+
+## Design decisions
+
+- One model definition should also produce the permissions (`static permissions`) and the admin (`static admin`). Not implemented yet.
+- The names of the framework are in English.
+- Never use `ON DELETE CASCADE`: recreating a parent table during a migration silently deletes its child rows. Cascading deletes will be done by the framework; for now, deleting a record with children fails.
+- D1 ignores `PRAGMA foreign_keys=OFF`, which Drizzle generates. `adaptToD1()` replaces it and adds a check that rolls the migration back if a reference is broken.
+- Money is an integer number of cents (`MoneyField`).
+- `drizzle-orm` and `drizzle-kit` are release candidates pinned to the same exact version. Update them together.

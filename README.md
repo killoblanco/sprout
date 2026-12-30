@@ -2,7 +2,7 @@
 
 A TypeScript web framework for Cloudflare Workers, built on [Hono](https://hono.dev) and inspired by Django.
 
-> **Early development.** Views and routing work. Models, forms and the admin are not implemented yet, and the package is not on npm.
+> **Early development.** Views, routing and models work. Forms, permissions and the admin are not implemented yet, and the package is not on npm.
 
 ## Example
 
@@ -41,6 +41,40 @@ import { urls } from "./urls";
 export default new Sprout().init({ urls });
 ```
 
+## Models
+
+A model produces its table, its validation and its migrations:
+
+```ts
+// models.ts
+import { Model } from "@kevolution/sprout/models";
+import { BelongsTo, MoneyField, TextField } from "@kevolution/sprout/models/fields";
+
+export class Customer extends Model {
+  static table = "customer";
+
+  name = new TextField({ max: 80 });
+}
+
+export class Invoice extends Model {
+  static table = "invoice";
+
+  number = new TextField({ unique: true });
+  total = new MoneyField({ min: 0 }); // in cents
+  customer = new BelongsTo(() => Customer);
+}
+```
+
+```ts
+const customer = await Customer.create({ name: "Ana" });
+await Invoice.create({ number: "A-1", total: 150000, customerId: customer.id });
+
+const invoices = await Invoice.with("customer").list({ customerId: customer.id });
+invoices[0].customer.name; // "Ana"
+```
+
+Models use the D1 database bound as `DB`. After changing them, write the migration with `sprout makemigrations` and apply it with `cf d1 migrations apply`.
+
 ## Try it
 
 You need [Node.js](https://nodejs.org) and [pnpm](https://pnpm.io).
@@ -49,7 +83,9 @@ You need [Node.js](https://nodejs.org) and [pnpm](https://pnpm.io).
 git clone https://github.com/killoblanco/sprout.git
 cd sprout
 pnpm install
-pnpm --filter sandbox dev
+cd sandbox
+pnpm exec cf d1 migrations apply 12585dad-2963-4167-837b-fe54117fa6dd --local
+pnpm dev
 ```
 
 Then open the URL shown in the terminal.
