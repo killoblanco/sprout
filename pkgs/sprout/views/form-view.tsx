@@ -5,18 +5,57 @@ import Form from "../forms/form";
 import type { Submission } from "../forms/form";
 import { messagesFor } from "../forms/messages";
 import type { Model, Row } from "../models";
+import { settingsOf } from "../settings";
 import { metaOf, type FormMeta } from "./meta";
-import { View } from "./view";
+import { View, wantsJson } from "./view";
+
+const Checkboxes = ({ field }: { field: FormField }) => {
+  const groups = Map.groupBy(field.choices ?? [], ({ group }) => group);
+  return (
+    <fieldset id={String(field.attributes.id)}>
+      <legend>{field.label}</legend>
+      {[...groups].map(([group, choices]) => (
+        <p>
+          {group && <b>{group}: </b>}
+          {choices.map(({ value, label, selected }) => (
+            <label>
+              <input type="checkbox" name={field.name} value={value} checked={selected} /> {label}{" "}
+            </label>
+          ))}
+        </p>
+      ))}
+    </fieldset>
+  );
+};
 
 const Control = ({ field }: { field: FormField }) => {
   if (!field.choices) return <input {...field.attributes} />;
   return (
     <select {...field.attributes}>
       <option value="">—</option>
-      {field.choices.map(({ label, ...option }) => (
-        <option {...option}>{label}</option>
+      {field.choices.map(({ value, label, selected }) => (
+        <option value={value} selected={selected}>
+          {label}
+        </option>
       ))}
     </select>
+  );
+};
+
+const Field = ({ field }: { field: FormField }) => {
+  const id = String(field.attributes.id);
+  return (
+    <div>
+      {field.multiple ? (
+        <Checkboxes field={field} />
+      ) : (
+        <>
+          <label for={id}>{field.label}</label> <Control field={field} />
+        </>
+      )}
+      {field.help && <small id={`${id}-help`}>{field.help}</small>}
+      {field.errors.length > 0 && <strong id={`${id}-errors`}>{field.errors.join(". ")}</strong>}
+    </div>
   );
 };
 
@@ -27,11 +66,19 @@ const Control = ({ field }: { field: FormField }) => {
 export class FormView extends View {
   static override meta: FormMeta<any>;
 
-  form = this.createForm();
+  declare form: Form;
 
-  protected createForm(): Form {
+  /** Override it if the form depends on the request. */
+  protected createForm(_c: Context, _record?: any): Form | Promise<Form> {
     const { model, fields } = metaOf(this.constructor as typeof FormView);
     return new Form(model, { fields });
+  }
+
+  protected override get requires(): string {
+    const { requires, model } = metaOf(this.constructor as typeof FormView);
+    if (requires !== undefined) return requires;
+    // Without authentication there is nobody to ask for permissions.
+    return this.auth ? `${model.meta.table}.${this.record ? "update" : "create"}` : "public";
   }
 
   /** The record to edit; null answers 404. Without this method the form creates records. */
@@ -56,11 +103,7 @@ export class FormView extends View {
             </ul>
           )}
           {this.form.fields.map((field) => (
-            <p>
-              <label for={String(field.attributes.id)}>{field.label}</label> <Control field={field} />
-              {field.help && <small id={`${field.attributes.id}-help`}>{field.help}</small>}
-              {field.errors.length > 0 && <strong id={`${field.attributes.id}-errors`}>{field.errors.join(". ")}</strong>}
-            </p>
+            <Field field={field} />
           ))}
           <button type="submit">{messagesFor(this.lang).submit}</button>
         </form>
@@ -77,14 +120,13 @@ export class FormView extends View {
     const record = await this.record?.(c);
     if (record === null) return c.notFound();
 
-    const locale = { lang: this.lang, timeZone: c.get("timeZone") ?? "UTC" };
-    // The same URL answers HTML and JSON: without this, the browser could show the JSON when going back.
-    c.header("Vary", "Accept");
-    const wantsJson = c.req.header("Accept")?.includes("application/json");
+    const locale = { lang: this.lang, timeZone: settingsOf(c).timeZone };
+    const json = wantsJson(c);
+    this.form = await this.createForm(c, record);
 
     if (method !== "POST") {
       this.form = await this.form.open(locale, record);
-      return wantsJson ? c.json(this.form) : this.page(c);
+      return json ? c.json(this.form) : this.page(c);
     }
 
     const type = c.req.header("Content-Type") ?? "";
@@ -92,15 +134,15 @@ export class FormView extends View {
       return c.text("Send the form as FormData or URLSearchParams", 415);
     }
 
-    const result = await this.form.submit((await c.req.parseBody()) as Submission, locale, record);
+    const result = await this.form.submit((await c.req.parseBody({ all: true })) as Submission, locale, record);
     if ("form" in result) {
       this.form = result.form;
-      return wantsJson ? c.json(this.form, 422) : this.page(c, 422);
+      return json ? c.json(this.form, 422) : this.page(c, 422);
     }
 
     const saved = result.record as Row<Model>;
     const location = this.success(saved, c);
-    return wantsJson ? c.json({ id: saved.id, location }, record ? 200 : 201) : c.redirect(location, 303);
+    return json ? c.json({ id: saved.id, location }, record ? 200 : 201) : c.redirect(location, 303);
   }
 }
 

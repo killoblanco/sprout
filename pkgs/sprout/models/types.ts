@@ -4,6 +4,10 @@ import type Model from "./model";
 export interface ModelMeta {
   /** Explicit because minifiers rename classes. */
   table: string;
+  /** Name shown to people. */
+  label?: string;
+  /** Permissions besides view, create, update and delete: `{ approve: "Approve invoices" }`. */
+  permissions?: Record<string, string>;
 }
 
 /** A concrete model. */

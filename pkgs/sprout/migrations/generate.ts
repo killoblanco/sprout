@@ -1,10 +1,16 @@
 import { generateDrizzleJson, generateMigration, type Hint, type MissingHint } from "drizzle-kit/payload/sqlite";
-import { modelsIn } from "../models/registry";
+import { authModels, userModelIn } from "../auth/models";
+import { modelsIn as appModelsIn } from "../models/registry";
 import { tableOf, type AnyModel } from "../models/table";
 
 export type Snapshot = Awaited<ReturnType<typeof generateDrizzleJson>>;
 
-export { modelsIn };
+/** The models of an app and, if one is the user, the ones that authentication needs. */
+export const modelsIn = (module: Record<string, unknown>): AnyModel[] => {
+  const models = appModelsIn(module);
+  const User = userModelIn(models);
+  return User ? appModelsIn({ ...models, ...authModels(User) }) : models;
+};
 
 export const snapshotOf = (models: AnyModel[], previous?: Snapshot): Promise<Snapshot> =>
   generateDrizzleJson(Object.fromEntries(models.map((model) => [model.meta.table, tableOf(model)])), previous?.id);
