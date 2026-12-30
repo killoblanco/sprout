@@ -4,8 +4,8 @@ import type { z } from "zod";
 export interface FieldOptions<T> {
   null?: boolean;
   unique?: boolean;
-  /** Name shown to people. By default, the name of the property. */
-  label?: string;
+  /** Name shown to people, which can depend on the language. By default, the name of the property. */
+  label?: string | ((lang: string) => string);
   help?: string;
   default?: T | (() => T);
 }
@@ -21,6 +21,11 @@ export declare const defaulted: unique symbol;
 export type Defaulted<T> = T & { readonly [defaulted]?: true };
 
 abstract class Field<T = unknown> {
+  /** Whether it has several values, separated by commas in `parse()` and `format()`. */
+  readonly multiple: boolean = false;
+  /** Whether it must never be shown again after writing it. */
+  readonly secret: boolean = false;
+
   constructor(readonly options: FieldOptions<T> = {}) {}
 
   /** Zod schema of a non-null value. Override it to add rules. */

@@ -13,6 +13,8 @@ export interface Choice {
   value: string;
   label: string;
   selected: boolean;
+  /** Heading to show it under. */
+  group?: string;
 }
 
 /** Everything needed to draw a field, with any frontend. */
@@ -21,6 +23,8 @@ export interface FormField {
   name: string;
   label: string;
   help?: string;
+  /** Whether several choices can be selected. Send them with the same name. */
+  multiple: boolean;
   /** What was written, or the current value. */
   value: string;
   errors: string[];
@@ -29,9 +33,15 @@ export interface FormField {
   choices?: Choice[];
 }
 
-interface FormOptions<K> {
+export interface FormOptions<K> {
   /** The fields that people can fill in. Anything else they send is ignored. */
   fields: readonly K[];
+  /** Fields that are not in the model. Only `save` receives them, and their current value is their `default`. */
+  extra?: Record<string, Field<any>>;
+  /** Limits what can be chosen in a field, by the name to send it with. */
+  choices?: Record<string, Omit<Choice, "selected">[]>;
+  /** Replaces how the values are saved. */
+  save?: (values: Record<string, unknown>, record?: Row<any> | null) => Promise<Row<any>>;
 }
 
 interface State {
@@ -44,9 +54,23 @@ interface State {
 
 export type Submission = Record<string, unknown>;
 
-const labelOf = (name: string) => {
+export const labelOf = (name: string) => {
   const words = name.replace(/[A-Z]/g, (letter) => ` ${letter.toLowerCase()}`);
   return words.charAt(0).toUpperCase() + words.slice(1);
+};
+
+/** Creates the record, or changes the one it receives. */
+export const saveRecord = async <T extends Model>(
+  model: ModelClass<T>,
+  values: Record<string, unknown>,
+  record?: Row<T> | null,
+): Promise<Row<T>> => {
+  if (!record) {
+    return (model as unknown as { create(input: CreateInput<T>): Promise<Row<T>> }).create(values as CreateInput<T>);
+  }
+  Object.assign(record, values);
+  await (record as unknown as Model).save();
+  return record;
 };
 
 /**
@@ -87,7 +111,7 @@ class Form<T extends Model = any, K extends FieldKey<T> = any> {
     for (const [, key, field] of this.entries()) {
       // Browsers don't send the checkboxes that are off.
       const isCheckbox = field instanceof BooleanField.base;
-      if (sent[key] === undefined && !isCheckbox) {
+      if (sent[key] === undefined && !isCheckbox && !field.multiple) {
         const value = this.initial(key, field, record);
         texts[key] = value === null || value === undefined ? "" : field.format(value, locale);
         if (value === undefined && !field.options.null) fieldErrors[key] = [messages.required];
@@ -95,11 +119,20 @@ class Form<T extends Model = any, K extends FieldKey<T> = any> {
         continue;
       }
 
-      const text = typeof sent[key] === "string" ? sent[key].trim() : "";
+      const received = [sent[key]].flat().filter((value) => typeof value === "string");
+      const written = field.multiple ? received.filter(Boolean).join(",") : (received.at(-1) ?? "");
+      const text = field.secret ? written : written.trim();
       texts[key] = isCheckbox ? String(text !== "" && text !== "false") : text;
       if (text === "" && !isCheckbox) {
-        if (field.options.null) values[key] = null;
+        if (field.multiple) values[key] = [];
+        else if (field.options.null) values[key] = null;
         else fieldErrors[key] = [messages.required];
+        continue;
+      }
+
+      const allowed = this.options.choices?.[key]?.map((choice) => choice.value);
+      if (allowed && !(field.multiple ? text.split(",") : [text]).every((value) => allowed.includes(value))) {
+        fieldErrors[key] = [messages.invalid];
         continue;
       }
 
@@ -114,7 +147,9 @@ class Form<T extends Model = any, K extends FieldKey<T> = any> {
 
     if (Object.keys(fieldErrors).length === 0) {
       try {
-        return { record: await this.save(values, record) };
+        const { save } = this.options;
+        const saved = await (save ? save(values, record) : saveRecord(this.model, values, record));
+        return { record: saved as Row<T> };
       } catch (error) {
         if (!(error instanceof z.ZodError)) throw error;
         for (const issue of error.issues) {
@@ -136,24 +171,26 @@ class Form<T extends Model = any, K extends FieldKey<T> = any> {
   }
 
   get fields(): FormField[] {
-    return this.options.fields.map((name) => this.field(name));
+    return this.entries().map(([name]) => this.field(name as K));
   }
 
   field(name: K): FormField {
-    const { values, fieldErrors, choices } = this.current();
-    const [, key, field] = this.entry(name);
+    const { locale, values, fieldErrors, choices } = this.current();
+    const [, key, field] = this.entry(String(name));
     const id = `${this.model.meta.table}-${key}`;
-    const value = values[key]!;
+    const value = field.secret ? "" : values[key]!;
     const errors = fieldErrors[key] ?? [];
     const { help, label = labelOf(String(name)) } = field.options;
+    const selected = field.multiple ? value.split(",") : [value];
     const isCheckbox = field instanceof BooleanField.base;
     const described = [help && `${id}-help`, errors.length > 0 && `${id}-errors`].filter(Boolean).join(" ");
-    const options = choices[key]?.map((choice) => ({ ...choice, selected: choice.value === value }));
+    const options = choices[key]?.map((choice) => ({ ...choice, selected: selected.includes(choice.value) }));
 
     return {
       name: key,
-      label,
+      label: typeof label === "function" ? label(locale.lang) : label,
       help,
+      multiple: field.multiple,
       value,
       errors,
       choices: options,
@@ -162,7 +199,7 @@ class Form<T extends Model = any, K extends FieldKey<T> = any> {
         name: key,
         ...field.attributes(),
         ...(isCheckbox ? { checked: value === "true" } : options ? {} : { value }),
-        required: !field.options.null && !isCheckbox,
+        required: !field.options.null && !isCheckbox && !field.multiple,
         "aria-invalid": errors.length > 0 ? "true" : undefined,
         "aria-describedby": described || undefined,
       },
@@ -173,24 +210,16 @@ class Form<T extends Model = any, K extends FieldKey<T> = any> {
     return { errors: this.errors, fields: this.fields };
   }
 
-  private async save(values: Record<string, unknown>, record?: Row<T> | null): Promise<Row<T>> {
-    if (!record) {
-      const model = this.model as unknown as { create(input: CreateInput<T>): Promise<Row<T>> };
-      return model.create(values as CreateInput<T>);
-    }
-    Object.assign(record, values);
-    await (record as unknown as Model).save();
-    return record;
-  }
-
   private initial(key: string, field: Field<any>, record?: Row<T> | null): unknown {
-    if (record) return (record as Record<string, unknown>)[key];
+    if (record && !Object.hasOwn(this.options.extra ?? {}, key)) return (record as Record<string, unknown>)[key];
     const { default: value } = field.options;
     return typeof value === "function" ? value() : value;
   }
 
   private async choices(): Promise<State["choices"]> {
     const lists = this.entries().map(async ([, key, field]) => {
+      const limited = this.options.choices?.[key];
+      if (limited) return [[key, limited]];
       if (field instanceof ChoiceFieldBase) return [[key, field.choices.map((value) => ({ value, label: value }))]];
       if (!(field instanceof BelongsToBase)) return [];
       // ponytail: loads every record; needs a search once a table has thousands
@@ -200,14 +229,17 @@ class Form<T extends Model = any, K extends FieldKey<T> = any> {
     return Object.fromEntries((await Promise.all(lists)).flat());
   }
 
-  private entry(name: K): [name: string, key: string, field: Field<any>] {
-    const field = fieldsOf(this.model).get(String(name));
-    if (!field || !this.options.fields.includes(name)) throw new Error(`The form has no field "${String(name)}"`);
-    return [String(name), columnKey(String(name), field), field];
+  private entry(name: string): [name: string, key: string, field: Field<any>] {
+    const { fields, extra = {} } = this.options;
+    if (Object.hasOwn(extra, name)) return [name, name, extra[name]!];
+
+    const field = fieldsOf(this.model).get(name);
+    if (!field || !(fields as readonly unknown[]).includes(name)) throw new Error(`The form has no field "${name}"`);
+    return [name, columnKey(name, field), field];
   }
 
   private entries() {
-    return this.options.fields.map((name) => this.entry(name));
+    return [...this.options.fields.map(String), ...Object.keys(this.options.extra ?? {})].map((name) => this.entry(name));
   }
 
   private current(): State {
