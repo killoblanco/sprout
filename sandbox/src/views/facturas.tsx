@@ -13,7 +13,7 @@ export class FacturasPage extends View {
     return (
       <>
         <h1>Facturas</h1>
-        {facturas.length !== 0 ? (
+        {facturas.length === 0 ? (
           <p>Todavía no hay facturas.</p>
         ) : (
           <table>
