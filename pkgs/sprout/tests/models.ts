@@ -1,3 +1,4 @@
+import { AuthUser } from "../auth";
 import { Model } from "../models";
 import {
   BelongsTo,
@@ -28,7 +29,7 @@ export class Cliente extends Model {
 }
 
 export class Factura extends Model {
-  static meta = { table: "factura" };
+  static meta = { table: "factura", permissions: { aprobar: "Aprobar" } };
 
   numero = new TextField({ max: 5 });
   total = new MoneyField({ min: 0 });
@@ -41,4 +42,8 @@ export class Factura extends Model {
   get titulo() {
     return `${this.numero} de ${this.cliente.nombre}`;
   }
+}
+
+export class User extends AuthUser {
+  static meta = { table: "user" };
 }

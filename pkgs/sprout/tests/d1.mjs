@@ -17,4 +17,4 @@ const prepare = (sql) => {
   return statement([]);
 };
 
-export const env = { DB: { prepare } };
+export const env = { DB: { prepare }, BETTER_AUTH_SECRET: "only-for-tests-0123456789-abcdefghij" };
