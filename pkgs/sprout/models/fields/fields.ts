@@ -1,6 +1,7 @@
 import { integer, text } from "drizzle-orm/sqlite-core";
 import { z } from "zod";
-import Field, { field, type Defaulted, type FieldOptions } from "./field";
+import Field, { field, type Defaulted, type FieldOptions, type Locale } from "./field";
+import { fromLocalTime, toLocalTime } from "./time-zone";
 
 interface RangeOptions<T> extends FieldOptions<T> {
   min?: number;
@@ -23,6 +24,10 @@ export const TextField = field(
     column(name: string) {
       return text(name);
     }
+
+    override attributes() {
+      return { type: "text", minlength: this.options.min, maxlength: this.options.max };
+    }
   },
 );
 
@@ -42,11 +47,43 @@ export const IntegerField = field(
     column(name: string) {
       return integer(name);
     }
+
+    override attributes(): Record<string, string | number | undefined> {
+      return { type: "number", step: 1, min: this.options.min, max: this.options.max };
+    }
+
+    override parse(text: string, _locale: Locale): unknown {
+      return /^[+-]?\d+$/.test(text) ? Number(text) : text;
+    }
   },
 );
 
 /** Money as an integer number of cents, because D1 has no exact decimals. */
-export const MoneyField = field(class MoneyField extends IntegerField.base {});
+export const MoneyField = field(
+  class MoneyField extends IntegerField.base {
+    override attributes() {
+      return { type: "text", inputmode: "decimal" };
+    }
+
+    /** Only accepts the separators of the language: guessing could turn 1.500 into 1,50. */
+    override parse(text: string, { lang }: Locale): unknown {
+      const parts = new Intl.NumberFormat(lang, { useGrouping: true }).formatToParts(1234567.8);
+      const separator = (type: string) => parts.find((part) => part.type === type)?.value ?? "";
+      const amount = new RegExp(
+        `^(-?)(\\d+|\\d{1,3}(?:[${separator("group")}]\\d{3})+)(?:[${separator("decimal")}](\\d{1,2}))?$`,
+      );
+
+      const match = text.match(amount);
+      if (!match) return text;
+      const [, sign, whole, cents = ""] = match;
+      return Number(sign + whole!.replace(/\D/g, "") + cents.padEnd(2, "0"));
+    }
+
+    override format(cents: number, { lang }: Locale) {
+      return new Intl.NumberFormat(lang, { minimumFractionDigits: 2, useGrouping: false }).format(cents / 100);
+    }
+  },
+);
 
 export const BooleanField = field(
   class BooleanField extends Field<boolean> {
@@ -56,6 +93,14 @@ export const BooleanField = field(
 
     column(name: string) {
       return integer(name, { mode: "boolean" });
+    }
+
+    override attributes() {
+      return { type: "checkbox" };
+    }
+
+    override parse(text: string) {
+      return text !== "false";
     }
   },
 );
@@ -69,10 +114,22 @@ export const DateTimeField = field(
     column(name: string) {
       return integer(name, { mode: "timestamp_ms" });
     }
+
+    override attributes() {
+      return { type: "datetime-local" };
+    }
+
+    override parse(text: string, { timeZone }: Locale) {
+      return fromLocalTime(text, timeZone) ?? text;
+    }
+
+    override format(date: Date, { timeZone }: Locale) {
+      return toLocalTime(date, timeZone);
+    }
   },
 );
 
-class ChoiceFieldBase extends Field<string> {
+export class ChoiceFieldBase extends Field<string> {
   constructor(
     readonly choices: readonly string[],
     options?: FieldOptions<string>,
@@ -86,6 +143,10 @@ class ChoiceFieldBase extends Field<string> {
 
   column(name: string) {
     return text(name);
+  }
+
+  override attributes() {
+    return {};
   }
 }
 

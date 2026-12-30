@@ -4,7 +4,16 @@ import type { z } from "zod";
 export interface FieldOptions<T> {
   null?: boolean;
   unique?: boolean;
+  /** Name shown to people. By default, the name of the property. */
+  label?: string;
+  help?: string;
   default?: T | (() => T);
+}
+
+/** How the person using a form writes numbers and dates. */
+export interface Locale {
+  lang: string;
+  timeZone: string;
 }
 
 /** Marks, only in types, the values that can be omitted when creating a record. */
@@ -19,6 +28,21 @@ abstract class Field<T = unknown> {
 
   /** Drizzle column, without constraints. */
   abstract column(name: string): SQLiteColumnBuilder;
+
+  /** Attributes of the HTML control for this field, apart from the ones that every control has. */
+  attributes(): Record<string, string | number | undefined> {
+    return { type: "text" };
+  }
+
+  /** Reads what was written in a form, never empty. Text that can't be read is returned as is, and `schema()` rejects it. */
+  parse(text: string, _locale: Locale): unknown {
+    return text;
+  }
+
+  /** The opposite of `parse()`. */
+  format(value: T, _locale: Locale): string {
+    return String(value);
+  }
 
   /** `schema()` plus the `null` and `default` options. */
   validator(): z.ZodType {

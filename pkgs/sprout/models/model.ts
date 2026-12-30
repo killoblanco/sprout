@@ -16,7 +16,7 @@ const writeError = (model: AnyModel, error: unknown) => {
   const column = message.match(/UNIQUE constraint failed: \w+\.(\w+)/)?.[1];
   if (column) {
     const [path = column] = Object.entries(tableOf(model)).find(([, c]) => c?.name === column) ?? [];
-    return new z.ZodError([{ code: "custom", path: [path], message: "Already exists", input: undefined }]);
+    return new z.ZodError([{ code: "custom", path: [path], message: "Already exists", params: { unique: true }, input: undefined }]);
   }
   if (message.includes("FOREIGN KEY constraint failed")) {
     return new Error(`${model.table} references a record that doesn't exist`, { cause: error });
@@ -58,6 +58,11 @@ abstract class Model {
   /** Loads relations together with the records: `Factura.with("cliente").get(1)`. */
   static with<T extends Model, K extends RelationKey<T>>(this: ModelClass<T>, ...relations: K[]): Query<T, K> {
     return new Query<T, K>(this, relations as string[]);
+  }
+
+  /** How the record is shown in lists, such as the options of a relation. */
+  toString(): string {
+    return `${(this.constructor as unknown as AnyModel).table} #${this.id}`;
   }
 
   async save(): Promise<void> {

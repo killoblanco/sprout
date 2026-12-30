@@ -16,6 +16,9 @@ type WritableKey<T> = {
     : never;
 }[keyof T];
 
+/** The names of the fields of a model, relations included. */
+export type FieldKey<T> = WritableKey<T>;
+
 export type RelationKey<T> = {
   [K in keyof T]-?: NonNullable<T[K]> extends Model ? K : never;
 }[keyof T];
