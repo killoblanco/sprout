@@ -26,8 +26,9 @@ class Sprout {
     // Throws now if the time zone doesn't exist, instead of in the first form with a date.
     new Intl.DateTimeFormat("en", { timeZone });
 
+    const known = modelsIn(models);
     const app = new Hono<E>();
-    const settings = { timeZone, lang, auth: auth ? new Auth(modelsIn(models), auth) : null, ui };
+    const settings = { timeZone, lang, auth: auth ? new Auth(known, auth) : null, models: known, ui };
 
     app.use(async (c, next) => {
       setSettings(c, settings);

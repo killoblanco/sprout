@@ -1,5 +1,5 @@
 import type { Child } from "hono/jsx";
-import { classes, type Props } from "./props";
+import { classes, focusRing, type Props } from "./props";
 
 /** Give it the usual `<thead>` and `<tbody>`. If it doesn't fit, it scrolls by itself. */
 export const Table = ({ class: extra, ...props }: Props<"table">) => (
@@ -19,6 +19,8 @@ export interface Column<T> {
   cell: (row: T) => Child;
   /** Aligned to the right, with digits of the same width. */
   numeric?: boolean;
+  /** The field that sorts by this column. */
+  sort?: string;
 }
 
 interface DataTableProps<T> {
@@ -26,10 +28,35 @@ interface DataTableProps<T> {
   columns: readonly Column<T>[];
   /** What to show when there are no rows. */
   empty?: Child;
+  /** The current order: "total", or "-total" from high to low. */
+  sort?: string;
+  /** Where the header of a column with `sort` goes. Without it, the headers are only text. */
+  sortUrl?: (sort: string) => string;
   class?: string;
 }
 
-export const DataTable = <T,>({ rows, columns, empty, class: extra }: DataTableProps<T>) => {
+const SortLink = <T,>({ column, sort, sortUrl }: { column: Column<T>; sort?: string; sortUrl: (sort: string) => string }) => {
+  const ascending = sort === column.sort;
+  return (
+    <a
+      href={sortUrl(ascending ? `-${column.sort}` : column.sort!)}
+      class={classes(
+        "inline-flex touch-manipulation items-center gap-1 rounded-sm no-underline hover:text-foreground",
+        // The arrow goes on the side where it doesn't move the text away from its numbers.
+        column.numeric ? "flex-row-reverse" : undefined,
+        focusRing,
+      )}
+    >
+      {column.header}
+      {/* Always there, so the columns don't move when the order changes. */}
+      <span aria-hidden="true" class="w-3">
+        {ascending ? "↑" : sort === `-${column.sort}` ? "↓" : ""}
+      </span>
+    </a>
+  );
+};
+
+export const DataTable = <T,>({ rows, columns, empty, sort, sortUrl, class: extra }: DataTableProps<T>) => {
   if (rows.length === 0 && empty !== undefined) {
     return (
       <div class={classes("rounded-lg border border-dashed border-border p-8 text-center text-sm text-muted-foreground", extra)}>
@@ -41,9 +68,15 @@ export const DataTable = <T,>({ rows, columns, empty, class: extra }: DataTableP
     <Table class={extra}>
       <thead>
         <tr>
-          {columns.map(({ header, numeric }) => (
-            <th scope="col">{numeric ? <div class="text-right">{header}</div> : header}</th>
-          ))}
+          {columns.map((column) => {
+            const header = column.sort && sortUrl ? <SortLink column={column} sort={sort} sortUrl={sortUrl} /> : column.header;
+            const order = !column.sort ? undefined : sort === column.sort ? "ascending" : sort === `-${column.sort}` ? "descending" : undefined;
+            return (
+              <th scope="col" aria-sort={order}>
+                {column.numeric ? <div class="text-right">{header}</div> : header}
+              </th>
+            );
+          })}
         </tr>
       </thead>
       <tbody>

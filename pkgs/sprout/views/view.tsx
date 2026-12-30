@@ -27,6 +27,8 @@ export class View {
   title: string;
   lang: string;
 
+  /** What the pages with the styles of Sprout say after their title. */
+  protected site = "Sprout";
   protected auth: Auth | null = null;
   private access: Access | null = null;
 
@@ -56,7 +58,13 @@ export class View {
     return this.auth.can(this.access, permission);
   }
 
+  /** To register it in a URL: `urls.get("/facturas", FacturasPage.handler)`. */
   static get handler(): Handler {
+    return this.guarded();
+  }
+
+  /** The handler, asking for all of these instead of what the view requires by itself. */
+  static guarded(...requires: string[]): Handler {
     const { lang } = metaOf(this); // Fails when the app starts, not in the first request.
 
     return async (c) => {
@@ -65,7 +73,12 @@ export class View {
       view.lang = lang ?? settings.lang;
       view.auth = settings.auth;
       view.access = (await settings.auth?.access(c)) ?? null;
-      return view.refuse(c) ?? view.respond(c);
+      const needed = requires.length > 0 ? requires : [view.requires];
+      for (const each of needed) {
+        const refused = view.refuse(c, each);
+        if (refused) return refused;
+      }
+      return view.respond(c);
     };
   }
 
@@ -74,8 +87,8 @@ export class View {
   }
 
   /** The answer for those who can't use the view, before it does anything. */
-  private refuse(c: Context): Response | undefined {
-    const { requires, access } = this;
+  private refuse(c: Context, requires: string): Response | undefined {
+    const { access } = this;
     // Otherwise it could be seen by going back after logging out.
     if (access || requires !== "public") c.header("Cache-Control", "private, no-store");
     if (requires === "public") return;
@@ -107,7 +120,7 @@ export class View {
     return c.html(
       html`<!DOCTYPE html>${(
         <BaseTemplate
-          title={own ? `${this.title} · Sprout` : this.title}
+          title={own ? `${this.title} · ${this.site}` : this.title}
           lang={this.lang}
           styles={styles}
           icon={own ? favicon : undefined}

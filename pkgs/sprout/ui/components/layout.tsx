@@ -18,7 +18,7 @@ interface LayoutProps {
 /** A page with a side menu. On phones, a button opens it. */
 export const Layout = ({ brand, items, path = "", lang = "en", footer, children }: LayoutProps) => {
   const messages = uiMessages(lang);
-  // In /admin/users/1 it is "/admin/users", and not "/admin" too.
+  // In /admin/user/1 it is "/admin/user", and not "/admin" too.
   const [current] = items
     .filter(({ href }) => path === href || path.startsWith(`${href}/`))
     .sort((a, b) => b.href.length - a.href.length);
