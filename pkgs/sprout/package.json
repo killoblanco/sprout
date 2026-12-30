@@ -3,10 +3,16 @@
   "version": "0.0.1",
   "private": false,
   "type": "module",
+  "bin": {
+    "sprout": "./cli.mjs"
+  },
   "files": [
     "**/*.ts",
     "**/*.tsx",
-    "tsconfig.json"
+    "cli.mjs",
+    "tsconfig.json",
+    "!tests",
+    "!vitest.config.ts"
   ],
   "exports": {
     ".": "./index.ts",
@@ -16,10 +22,19 @@
     "./views": "./views/index.ts",
     "./ui": "./ui/index.ts"
   },
+  "scripts": {
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "drizzle-kit": "1.0.0-rc.6",
+    "drizzle-orm": "1.0.0-rc.6",
+    "zod": "4.6.7"
+  },
   "peerDependencies": {
     "hono": "^5.0.0"
   },
   "devDependencies": {
-    "hono": "^5.0.0"
+    "hono": "^5.0.0",
+    "vitest": "5.1.2"
   }
 }
