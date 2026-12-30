@@ -185,6 +185,35 @@ test("a permission that doesn't exist fails for everyone, instead of being refus
   expect(await (await sinAuth.request("/clientes")).text()).toContain("init() has no auth");
 });
 
+test("the home of the admin counts what there is and says what is missing", async () => {
+  const jefa = browser();
+  await jefa.login("jefa@example.com");
+  const home = async () => (await (await jefa.get("/admin")).text()).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+  expect(await home()).toContain("Todavía no hay roles");
+
+  const ana = await createUser("ana@example.com", ["cliente.view", "ya.no.existe"]);
+  await User.create({ name: "Eva", email: "eva@example.com" });
+  await User.create({ name: "Baja", email: "baja@example.com", active: false });
+  await Role.create({ name: "Vacío", permissions: ["ya.no.existe"] });
+  await Cliente.create({ nombre: "Uno", nit: "900123456-7" });
+  // One that expired doesn't count, and neither does a second one of the same person.
+  await Session.create({ userId: ana.id, token: "vieja", expiresAt: new Date(Date.now() - 1000) });
+
+  const page = await home();
+  expect(page).toContain("Usuarios activos 3 de 4 en total");
+  expect(page).toContain("Con sesión abierta 1 ");
+  expect(page).toContain("Superusuarios 1 ");
+  expect(page).toContain("Eva No tiene ningún rol");
+  expect(page).toContain("Vacío Rol sin permisos");
+  expect(page).not.toContain("Ana No tiene");
+  expect(page).not.toContain("Baja No tiene");
+  expect(page).toMatch(/Cliente 1 /);
+  expect(page).not.toContain("Todavía no hay roles");
+
+  for (let i = 0; i < 6; i++) await User.create({ name: `U${i}`, email: `u${i}@example.com` });
+  expect(await home()).toContain("Y 2 más sin rol");
+});
+
 test("a view can't lose by accident what its base requires", async () => {
   class Titulada extends Clientes {
     static meta = { requires: "cliente.view", title: "Otra" };
