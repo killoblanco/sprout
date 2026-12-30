@@ -1,10 +1,11 @@
 import type { Context } from "hono";
 import type { JSX } from "hono/jsx/jsx-runtime";
 import type { FormField } from "../forms";
-import type Form from "../forms/form";
+import Form from "../forms/form";
 import type { Submission } from "../forms/form";
 import { messagesFor } from "../forms/messages";
 import type { Model, Row } from "../models";
+import { metaOf, type FormMeta } from "./meta";
 import { View } from "./view";
 
 const Control = ({ field }: { field: FormField }) => {
@@ -24,7 +25,14 @@ const Control = ({ field }: { field: FormField }) => {
  * Asked for JSON, it describes the form and its errors, for frontends that don't use its HTML.
  */
 export class FormView extends View {
-  declare form: Form;
+  static override meta: FormMeta<any>;
+
+  form = this.createForm();
+
+  protected createForm(): Form {
+    const { model, fields } = metaOf(this.constructor as typeof FormView);
+    return new Form(model, { fields });
+  }
 
   /** The record to edit; null answers 404. Without this method the form creates records. */
   record?(c: Context): Promise<Row<Model> | null>;

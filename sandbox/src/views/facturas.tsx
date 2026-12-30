@@ -1,13 +1,11 @@
-import { Form } from "@kevolution/sprout/forms";
-import { FormView, View } from "@kevolution/sprout/views";
+import { type FormMeta, FormView, View } from "@kevolution/sprout/views";
 import type { Context } from "hono";
 import { Factura } from "../models";
 
 const pesos = new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", minimumFractionDigits: 2 });
 
 export class FacturasPage extends View {
-  title = "Facturas";
-  lang = "es";
+  static meta = { title: "Facturas", lang: "es" };
 
   async render() {
     const facturas = await Factura.with("cliente", "proyecto").list();
@@ -54,9 +52,12 @@ export class FacturasPage extends View {
 }
 
 export class NuevaFacturaPage extends FormView {
-  title = "Nueva factura";
-  lang = "es";
-  form = new Form(Factura, { fields: ["numero", "cliente", "proyecto", "total", "creada"] });
+  static meta = {
+    title: "Nueva factura",
+    lang: "es",
+    model: Factura,
+    fields: ["numero", "cliente", "proyecto", "total", "creada"],
+  } satisfies FormMeta<typeof Factura>;
 
   success() {
     return "/facturas";
@@ -64,9 +65,12 @@ export class NuevaFacturaPage extends FormView {
 }
 
 export class EditarFacturaPage extends FormView {
-  title = "Editar factura";
-  lang = "es";
-  form = new Form(Factura, { fields: ["numero", "cliente", "proyecto", "total", "estado", "creada"] });
+  static meta = {
+    title: "Editar factura",
+    lang: "es",
+    model: Factura,
+    fields: ["numero", "cliente", "proyecto", "total", "estado", "creada"],
+  } satisfies FormMeta<typeof Factura>;
 
   record(c: Context) {
     return Factura.get(Number(c.req.param("id")));

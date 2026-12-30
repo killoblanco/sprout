@@ -5,14 +5,17 @@ import { Form } from "../forms";
 import type { Row } from "../models";
 import { DateTimeField, MoneyField } from "../models/fields";
 import { fromLocalTime, toLocalTime } from "../models/fields/time-zone";
-import { FormView } from "../views";
+import { type FormMeta, FormView, View, type ViewMeta } from "../views";
 import { Cliente, Factura } from "./models";
 import { resetDatabase } from "./setup";
 
 class NuevoCliente extends FormView {
-  title = "Nuevo cliente";
-  lang = "es";
-  form = new Form(Cliente, { fields: ["nombre", "nit", "nota"] });
+  static meta = {
+    title: "Nuevo cliente",
+    lang: "es",
+    model: Cliente,
+    fields: ["nombre", "nit", "nota"],
+  } satisfies FormMeta<typeof Cliente>;
 
   success(cliente: Row<Cliente>) {
     return `/clientes/${cliente.id}`;
@@ -20,8 +23,11 @@ class NuevoCliente extends FormView {
 }
 
 class EditarFactura extends FormView {
-  lang = "es";
-  form = new Form(Factura, { fields: ["numero", "total", "cuotas", "estado", "activa", "creada", "cliente"] });
+  static meta = {
+    lang: "es",
+    model: Factura,
+    fields: ["numero", "total", "cuotas", "estado", "activa", "creada", "cliente"],
+  } satisfies FormMeta<typeof Factura>;
 
   record(c: Context) {
     return Factura.get(Number(c.req.param("id")));
@@ -177,10 +183,32 @@ test("converts dates in time zones with daylight saving", () => {
   expect(new DateTimeField.base().parse("ayer", { lang: "es", timeZone: "UTC" })).toBe("ayer");
 });
 
+test("a view keeps the meta of the views it extends, and rejects unknown keys", async () => {
+  class Base extends View {
+    static meta: ViewMeta = { title: "Base", lang: "es" };
+    render() {
+      return <p>hola</p>;
+    }
+  }
+  class Hija extends Base {
+    static meta = { title: "Hija" };
+  }
+  const page = await (await new Hono().get("/", Hija.handler).request("/")).text();
+  expect(page).toContain('lang="es"');
+  expect(page).toContain("<title>Hija</title>");
+
+  class MalEscrita extends Base {
+    static meta = { title: "x", lnag: "es" };
+  }
+  expect(() => MalEscrita.handler).toThrow('"lnag" is not a valid key');
+});
+
 // Never runs: `tsc` checks that the marked lines fail to compile.
 export const types = () => {
   // @ts-expect-error: not a field
   new Form(Factura, { fields: ["titulo"] });
   // @ts-expect-error: the id is automatic
   new Form(Factura, { fields: ["id"] });
+  // @ts-expect-error: not a field
+  ({ model: Factura, fields: ["titulo"] }) satisfies FormMeta<typeof Factura>;
 };

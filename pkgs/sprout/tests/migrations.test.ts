@@ -11,12 +11,12 @@ const snapshots = async (before: object, after: object) => {
 };
 
 class Antes extends Model {
-  static table = "cosa";
+  static meta = { table: "cosa" };
   a = new TextField({ null: true });
 }
 
 test("includes referenced models and leaves out the rest of the module", () => {
-  expect(modelsIn({ Factura: models.Factura, otro: 1, Model }).map((m) => m.table)).toEqual(["factura", "cliente"]);
+  expect(modelsIn({ Factura: models.Factura, otro: 1, Model }).map((m) => m.meta.table)).toEqual(["factura", "cliente"]);
 });
 
 test("never uses CASCADE and indexes the relations", async () => {
@@ -31,20 +31,20 @@ test("never uses CASCADE and indexes the relations", async () => {
 
 test("rejects a required field without a default", async () => {
   class Despues extends Antes {
-    static override table = "cosa";
+    static override meta = { table: "cosa" };
     b = new TextField();
   }
   await expect(migrate(...(await snapshots({ Antes }, { Despues })))).rejects.toThrow('"b" is required');
 
   // A unique column recreates the table instead of adding the column.
   class Unico extends Antes {
-    static override table = "cosa";
+    static override meta = { table: "cosa" };
     b = new TextField({ unique: true });
   }
   await expect(migrate(...(await snapshots({ Antes }, { Unico })))).rejects.toThrow('"b" is required');
 
   class ConDefault extends Antes {
-    static override table = "cosa";
+    static override meta = { table: "cosa" };
     b = new TextField({ default: "NOT NULL" });
   }
   expect((await migrate(...(await snapshots({ Antes }, { ConDefault })))).statements).toHaveLength(1);
@@ -52,7 +52,7 @@ test("rejects a required field without a default", async () => {
 
 test("recreating a table checks the references in a way D1 accepts", async () => {
   class Obligatorio extends Model {
-    static table = "cosa";
+    static meta = { table: "cosa" };
     a = new TextField();
   }
   const { statements: sql } = await migrate(...(await snapshots({ Antes }, { Obligatorio })));
@@ -66,10 +66,10 @@ test("recreating a table checks the references in a way D1 accepts", async () =>
 
 test("reports the data it deletes, also when the table is recreated", async () => {
   class Vacio extends Model {
-    static table = "cosa";
+    static meta = { table: "cosa" };
   }
   class Unico extends Model {
-    static table = "cosa";
+    static meta = { table: "cosa" };
     a = new TextField({ unique: true });
   }
   expect((await migrate(...(await snapshots({ Antes }, { Vacio })))).lost).toEqual(["cosa.a"]);
@@ -79,7 +79,7 @@ test("reports the data it deletes, also when the table is recreated", async () =
 
 test("asks about renames and keeps the data when they are confirmed", async () => {
   class Renombrado extends Model {
-    static table = "asunto";
+    static meta = { table: "asunto" };
     b = new TextField({ null: true });
   }
   const [previous, current] = await snapshots({ Antes }, { Renombrado });

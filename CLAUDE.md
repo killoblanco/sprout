@@ -54,7 +54,7 @@ Request flow:
 2. `urls` is a plain Hono instance (`sandbox/src/urls.ts`) that maps paths to `SomeView.handler`.
 3. `View.handler` (`pkgs/sprout/views/view.tsx`) is a static getter returning a Hono handler. It creates a new view per request and calls `respond(c)`, which by default awaits `render(c)` and wraps the result in the base template from `ui/templates`.
 
-Views extend `View` and return JSX from `render()`; the base class throws if it is missing. JSX is Hono's server-side JSX (`hono/jsx`), not React, so files containing it must be `.tsx`.
+Views extend `View` and return JSX from `render()`; the base class throws if it is missing. JSX is Hono's server-side JSX (`hono/jsx`), not React, so files containing it must be `.tsx`. `metaOf()` (`views/meta.ts`) merges the `static meta` of a view with the ones of the views it extends, and rejects unknown keys.
 
 ### Models
 
@@ -63,7 +63,7 @@ A model is a class whose properties are fields (see `sandbox/src/models.ts`). Ev
 - `new TextField()` is typed as its value (`string`), but creates a `Field`. `field()` in `models/fields/field.ts` does that; custom fields extend `TextField.base` and are wrapped with it.
 - `fieldsOf(model)` (`models/table.ts`) is the only place that runs the class initializers, to collect the fields. Records are created by `hydrate()` (`models/record.ts`) without running them.
 - `tableOf(model)` turns the fields into a Drizzle table, and `Model.schema` into a Zod schema. `create()` and `save()` always validate with it.
-- `static table` is mandatory because the production build renames classes.
+- What is fixed goes in `static meta`, in models and views. A model must declare its own `meta.table`, because the production build renames classes.
 - A relation `cliente` is stored in `clienteId`, and `cliente` can only be read after `.with("cliente")`, both in types (`Row` in `models/types.ts`) and at runtime.
 
 `models/database.ts` reads the D1 binding `DB`. It is the only file that imports `cloudflare:workers`, and it does so dynamically: `makemigrations` and the tests load the models in Node, where that module doesn't exist.
@@ -74,7 +74,7 @@ A model is a class whose properties are fields (see `sandbox/src/models.ts`). Ev
 
 Forms are headless and always save a model; there are no forms without one. Validation only happens on the server.
 
-- `new Form(Model, { fields })` (`forms/form.ts`) only has data: attributes, choices, values and errors of each field. It is immutable: `open()` and `submit()` return another form, so requests never share state. What is sent and is not in `fields` is ignored.
+- A `FormView` creates its form from `meta.model` and `meta.fields`. `new Form(Model, { fields })` (`forms/form.ts`) only has data: attributes, choices, values and errors of each field. It is immutable: `open()` and `submit()` return another form, so requests never share state. What is sent and is not in `fields` is ignored.
 - Each `Field` knows its HTML `attributes()` and how to `parse()` and `format()` text, following the `lang` of the view and the `timeZone` of `init()`. `parse()` returns the text as is when it can't read it, and `schema()` rejects it.
 - `FormView` (`views/form-view.tsx`) handles GET and POST, so it is registered with `urls.all()`. Its `render()` is basic HTML meant to be overridden. With `Accept: application/json` it answers the same data as JSON.
 - The messages are in `forms/messages.ts`, in English and Spanish. A message written in the `schema()` of a field wins over them.
@@ -84,7 +84,7 @@ Forms are headless and always save a model; there are no forms without one. Vali
 
 ## Design decisions
 
-- One model definition should also produce the permissions (`static permissions`) and the admin (`static admin`). Not implemented yet.
+- One model definition should also produce the permissions and the admin. Not implemented yet.
 - The names of the framework are in English.
 - Never use `ON DELETE CASCADE`: recreating a parent table during a migration silently deletes its child rows. Cascading deletes will be done by the framework; for now, deleting a record with children fails.
 - D1 ignores `PRAGMA foreign_keys=OFF`, which Drizzle generates. `adaptToD1()` replaces it and adds a check that rolls the migration back if a reference is broken.

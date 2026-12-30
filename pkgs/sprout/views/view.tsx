@@ -3,10 +3,21 @@ import { html } from "hono/html";
 import type { JSX } from "hono/jsx/jsx-runtime";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import BaseTemplate from "../ui/templates/base";
+import { metaOf, type ViewMeta } from "./meta";
 
 export class View {
-  title = "Sprout";
-  lang = "en";
+  /** What is fixed. A view also has the meta of the views it extends. */
+  static meta: ViewMeta = {};
+
+  /** Assign it in `render()` if it depends on the data. */
+  title: string;
+  lang: string;
+
+  constructor() {
+    const { title = "Sprout", lang = "en" } = metaOf(this.constructor as typeof View);
+    this.title = title;
+    this.lang = lang;
+  }
 
   render(c: Context): JSX.Element | Promise<JSX.Element> {
     throw new Error(`${this.constructor.name} must implement render()`);
@@ -18,6 +29,7 @@ export class View {
   }
 
   static get handler(): Handler {
+    metaOf(this); // Fails when the app starts, not in the first request.
     return (c) => new this().respond(c);
   }
 

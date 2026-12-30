@@ -1,33 +1,13 @@
 import { generateDrizzleJson, generateMigration, type Hint, type MissingHint } from "drizzle-kit/payload/sqlite";
-import { BelongsToBase } from "../models/fields/belongs-to";
-import Model from "../models/model";
-import { fieldsOf, tableOf, type AnyModel } from "../models/table";
+import { modelsIn } from "../models/registry";
+import { tableOf, type AnyModel } from "../models/table";
 
 export type Snapshot = Awaited<ReturnType<typeof generateDrizzleJson>>;
 
-/** The models exported by a module, plus the ones they reference. */
-export const modelsIn = (module: Record<string, unknown>): AnyModel[] => {
-  const found = new Map<string, AnyModel>();
-
-  const add = (model: AnyModel) => {
-    const known = found.get(model.table);
-    if (known === model) return;
-    if (known) throw new Error(`Two models use the table "${model.table}"`);
-    found.set(model.table, model);
-    for (const field of fieldsOf(model).values()) if (field instanceof BelongsToBase) add(field.related());
-  };
-
-  for (const value of Object.values(module)) {
-    // Models without a table are bases for other models.
-    if (typeof value === "function" && value.prototype instanceof Model && Object.hasOwn(value, "table")) {
-      add(value as unknown as AnyModel);
-    }
-  }
-  return [...found.values()];
-};
+export { modelsIn };
 
 export const snapshotOf = (models: AnyModel[], previous?: Snapshot): Promise<Snapshot> =>
-  generateDrizzleJson(Object.fromEntries(models.map((model) => [model.table, tableOf(model)])), previous?.id);
+  generateDrizzleJson(Object.fromEntries(models.map((model) => [model.meta.table, tableOf(model)])), previous?.id);
 
 /**
  * D1 ignores `foreign_keys=OFF`, which Drizzle uses to recreate a table. Deferring the checks works,

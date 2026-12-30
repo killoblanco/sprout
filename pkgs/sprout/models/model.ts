@@ -19,7 +19,7 @@ const writeError = (model: AnyModel, error: unknown) => {
     return new z.ZodError([{ code: "custom", path: [path], message: "Already exists", params: { unique: true }, input: undefined }]);
   }
   if (message.includes("FOREIGN KEY constraint failed")) {
-    return new Error(`${model.table} references a record that doesn't exist`, { cause: error });
+    return new Error(`${model.meta.table} references a record that doesn't exist`, { cause: error });
   }
   return error;
 };
@@ -62,7 +62,7 @@ abstract class Model {
 
   /** How the record is shown in lists, such as the options of a relation. */
   toString(): string {
-    return `${(this.constructor as unknown as AnyModel).table} #${this.id}`;
+    return `${(this.constructor as unknown as AnyModel).meta.table} #${this.id}`;
   }
 
   async save(): Promise<void> {
@@ -77,7 +77,7 @@ abstract class Model {
     } catch (error) {
       throw writeError(model, error);
     }
-    if (rows.length === 0) throw new Error(`${model.table} ${this.id} no longer exists`);
+    if (rows.length === 0) throw new Error(`${model.meta.table} ${this.id} no longer exists`);
     Object.assign(this, values);
   }
 
@@ -89,7 +89,7 @@ abstract class Model {
       await db.delete(table).where(eq(table.id!, this.id));
     } catch (error) {
       if (!messageOf(error).includes("FOREIGN KEY constraint failed")) throw error;
-      throw new Error(`Can't delete ${model.table} ${this.id}: other records reference it`, { cause: error });
+      throw new Error(`Can't delete ${model.meta.table} ${this.id}: other records reference it`, { cause: error });
     }
   }
 

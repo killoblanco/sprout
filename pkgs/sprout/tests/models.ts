@@ -19,7 +19,7 @@ const NitField = field(
 );
 
 export class Cliente extends Model {
-  static table = "cliente";
+  static meta = { table: "cliente" };
 
   nombre = new TextField({ min: 1, max: 20 });
   nit = new NitField({ unique: true });
@@ -28,7 +28,7 @@ export class Cliente extends Model {
 }
 
 export class Factura extends Model {
-  static table = "factura";
+  static meta = { table: "factura" };
 
   numero = new TextField({ max: 5 });
   total = new MoneyField({ min: 0 });

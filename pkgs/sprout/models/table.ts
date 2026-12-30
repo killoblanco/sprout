@@ -22,7 +22,7 @@ export const fieldsOf = (model: AnyModel): Map<string, Field> => {
   const fields = new Map(
     Object.entries(definition).filter((entry): entry is [string, Field] => entry[1] instanceof Field),
   );
-  if (fields.has("id")) throw new Error(`${model.table}: "id" is automatic, don't declare it`);
+  if (fields.has("id")) throw new Error(`${model.meta.table}: "id" is automatic, don't declare it`);
 
   fieldsCache.set(model, fields);
   return fields;
@@ -34,7 +34,7 @@ export const columnKey = (name: string, field: Field) => (field instanceof Belon
 export const tableOf = (model: AnyModel): ModelTable => {
   const cached = tablesCache.get(model);
   if (cached) return cached;
-  if (!Object.hasOwn(model, "table")) throw new Error("Every model must declare its own `static table`");
+  if (!Object.hasOwn(model, "meta")) throw new Error("Every model must declare its own `static meta` with a table");
 
   const columns: Record<string, any> = { id: integer("id").primaryKey({ autoIncrement: true }) };
   const relations: string[] = [];
@@ -55,8 +55,8 @@ export const tableOf = (model: AnyModel): ModelTable => {
     columns[key] = column;
   }
 
-  const table = sqliteTable(model.table, columns, (t: any) =>
-    relations.map((key) => index(`${model.table}_${snakeCase(key)}_idx`).on(t[key])),
+  const table = sqliteTable(model.meta.table, columns, (t: any) =>
+    relations.map((key) => index(`${model.meta.table}_${snakeCase(key)}_idx`).on(t[key])),
   ) as unknown as ModelTable;
 
   tablesCache.set(model, table);

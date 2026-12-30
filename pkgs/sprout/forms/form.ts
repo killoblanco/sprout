@@ -123,7 +123,7 @@ class Form<T extends Model = any, K extends FieldKey<T> = any> {
           if (key === undefined) errors.push(message);
           else if (Object.hasOwn(texts, key)) (fieldErrors[String(key)] ??= []).push(message);
           // The person can't fix a field that isn't in the form: the form is badly defined.
-          else throw new Error(`"${String(key)}" of ${this.model.table} is not in the form: ${message}`, { cause: error });
+          else throw new Error(`"${String(key)}" of ${this.model.meta.table} is not in the form: ${message}`, { cause: error });
         }
       }
     }
@@ -142,7 +142,7 @@ class Form<T extends Model = any, K extends FieldKey<T> = any> {
   field(name: K): FormField {
     const { values, fieldErrors, choices } = this.current();
     const [, key, field] = this.entry(name);
-    const id = `${this.model.table}-${key}`;
+    const id = `${this.model.meta.table}-${key}`;
     const value = values[key]!;
     const errors = fieldErrors[key] ?? [];
     const { help, label = labelOf(String(name)) } = field.options;

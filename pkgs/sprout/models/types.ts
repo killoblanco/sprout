@@ -1,8 +1,13 @@
 import type { defaulted } from "./fields/field";
 import type Model from "./model";
 
-/** A concrete model. `table` is explicit because minifiers rename classes. */
-export type ModelClass<T extends Model> = { prototype: T; table: string };
+export interface ModelMeta {
+  /** Explicit because minifiers rename classes. */
+  table: string;
+}
+
+/** A concrete model. */
+export type ModelClass<T extends Model> = { prototype: T; meta: ModelMeta };
 
 type Same<A, B> =
   (<G>() => G extends A ? 1 : 2) extends <G>() => G extends B ? 1 : 2 ? true : false;

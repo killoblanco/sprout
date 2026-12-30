@@ -10,9 +10,9 @@ import type { Filter, ModelClass, Row } from "./types";
 const conditions = (table: ModelTable, model: AnyModel, filter: object) =>
   Object.entries(filter).map(([key, value]) => {
     const column = Object.hasOwn(table, key) ? table[key] : undefined;
-    if (!column) throw new Error(`${model.table} has no column "${key}"`);
+    if (!column) throw new Error(`${model.meta.table} has no column "${key}"`);
     // Ignoring it would return every record.
-    if (value === undefined) throw new Error(`Filter "${key}" of ${model.table} is undefined`);
+    if (value === undefined) throw new Error(`Filter "${key}" of ${model.meta.table} is undefined`);
     return value === null ? isNull(column) : eq(column, value);
   });
 
@@ -38,7 +38,7 @@ class Query<T extends Model, Loaded extends PropertyKey = never> {
 
     const related = this.relations.map((name) => {
       const field = fieldsOf(model).get(name);
-      if (!(field instanceof BelongsToBase)) throw new Error(`${model.table} has no relation "${name}"`);
+      if (!(field instanceof BelongsToBase)) throw new Error(`${model.meta.table} has no relation "${name}"`);
       return { name, model: field.related(), table: alias(tableOf(field.related()), name) as ModelTable };
     });
 

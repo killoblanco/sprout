@@ -113,6 +113,6 @@ export const types = async () => {
   new ChoiceField(["a"], { default: "b" });
 
   class SinTabla extends Model {}
-  // @ts-expect-error: `static table` is missing
+  // @ts-expect-error: `static meta` is missing
   await SinTabla.get(1);
 };

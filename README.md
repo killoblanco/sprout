@@ -51,13 +51,13 @@ import { Model } from "@kevolution/sprout/models";
 import { BelongsTo, MoneyField, TextField } from "@kevolution/sprout/models/fields";
 
 export class Customer extends Model {
-  static table = "customer";
+  static meta = { table: "customer" };
 
   name = new TextField({ max: 80 });
 }
 
 export class Invoice extends Model {
-  static table = "invoice";
+  static meta = { table: "invoice" };
 
   number = new TextField({ unique: true });
   total = new MoneyField({ min: 0 }); // in cents
@@ -80,13 +80,15 @@ Models use the D1 database bound as `DB`. After changing them, write the migrati
 A form creates or edits a record of a model. It is validated on the server and saved, and then the person is redirected:
 
 ```tsx
-import { Form } from "@kevolution/sprout/forms";
-import { FormView } from "@kevolution/sprout/views";
+import { type FormMeta, FormView } from "@kevolution/sprout/views";
 import { Invoice } from "./models";
 
 export class NewInvoicePage extends FormView {
-  title = "New invoice";
-  form = new Form(Invoice, { fields: ["number", "total", "customer"] });
+  static meta = {
+    title: "New invoice",
+    model: Invoice,
+    fields: ["number", "total", "customer"],
+  } satisfies FormMeta<typeof Invoice>;
 
   success() {
     return "/invoices";
