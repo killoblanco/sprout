@@ -138,7 +138,7 @@ const everything = () => (
 const pages = async () => {
   const login = await post("/login", { email: "jefa@example.com", password: "correcta-123" });
   const Cookie = login.headers.getSetCookie().map((cookie) => cookie.split(";")[0]).join("; ");
-  const paths = ["/admin", "/admin/users", "/admin/users/1", "/admin/users/new", "/admin/roles", "/admin/roles/new", "/logout", "/nueva"];
+  const paths = ["/admin", "/admin/user", "/admin/user/1", "/admin/user/new", "/admin/role", "/admin/role/new", "/logout", "/nueva"];
   return Promise.all(
     paths.map(async (path) => {
       const response = await app.request(path, { headers: { Cookie } });

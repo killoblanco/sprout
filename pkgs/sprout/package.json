@@ -17,6 +17,7 @@
   ],
   "exports": {
     ".": "./index.ts",
+    "./admin": "./admin/index.ts",
     "./auth": "./auth/index.ts",
     "./forms": "./forms/index.ts",
     "./models": "./models/index.ts",

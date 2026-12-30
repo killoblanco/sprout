@@ -1,9 +1,10 @@
 import { Hono, type Env } from "hono";
 import { csrf } from "hono/csrf";
-import { adminUrls } from "./admin/urls";
+import { Admin } from "./admin/admin";
 import Auth, { type AuthOptions } from "./auth/auth";
+import { discover } from "./discover";
 import { modelsIn } from "./models/registry";
-import { setSettings, type UiOptions } from "./settings";
+import { setSettings, type Settings, type UiOptions } from "./settings";
 import { stylesheetPath } from "./ui";
 import { css, version } from "./ui/stylesheet";
 import { LoginView, LogoutView } from "./views/login-view";
@@ -14,15 +15,18 @@ interface SproutOptions<E extends Env> {
   timeZone?: string;
   /** Language of the views that don't have one in their meta. */
   lang?: string;
-  /** What the module of the models exports: `import * as models from "./models"`. Needed for `auth`. */
+  /** Only if they are not in `src/models.ts`, which Sprout loads by itself: `import * as models from "./other"`. */
   models?: Record<string, unknown>;
+  /** The same for the `ModelAdmin` of `src/admin.tsx`. */
+  admin?: Record<string, unknown>;
   /** Users, roles, `/login`, `/logout` and `/admin`. The options are the ones of Better Auth, and `{}` is enough. */
   auth?: AuthOptions;
   ui?: UiOptions;
 }
 
 class Sprout {
-  init<E extends Env>({ urls, timeZone = "UTC", lang = "en", models = {}, auth, ui = {} }: SproutOptions<E> = {}): Hono<E> {
+  init<E extends Env>(options: SproutOptions<E> = {}): Hono<E> {
+    const { urls, timeZone = "UTC", lang = "en", models = discover("models"), admin = discover("admin"), auth, ui = {} } = options;
     // Throws now if the time zone doesn't exist, instead of in the first form with a date.
     new Intl.DateTimeFormat("en", { timeZone });
 
@@ -38,7 +42,10 @@ class Sprout {
     app.use(csrf());
     this.mountStyles(app);
     if (urls) app.route("", urls);
-    if (settings.auth) this.mountAuthViews(app);
+    if (settings.auth) {
+      this.mountAuthViews(app);
+      this.mountAdmin(app, admin, settings);
+    }
 
     return app;
   }
@@ -60,7 +67,12 @@ class Sprout {
   private mountAuthViews<E extends Env>(app: Hono<E>) {
     app.all("/login", LoginView.handler);
     app.all("/logout", LogoutView.handler);
-    app.route("/admin", adminUrls);
+  }
+
+  /** Creates the admin from what `src/admin.tsx` exports. Override it for an app without one. */
+  protected mountAdmin<E extends Env>(app: Hono<E>, module: Record<string, unknown>, settings: Settings) {
+    const admin = Admin.in(module, settings.auth);
+    app.route(admin.path, admin.urls);
   }
 }
 

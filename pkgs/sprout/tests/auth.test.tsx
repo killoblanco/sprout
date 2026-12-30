@@ -5,8 +5,7 @@ import { authModels, Role } from "../auth/models";
 import { superuserStatements } from "../auth/superuser";
 import { modelsIn } from "../migrations/generate";
 import { type FormMeta, FormView, View, type ViewMeta } from "../views";
-// @ts-ignore: plain JavaScript, it needs Node's types
-import { sqlite } from "./d1.mjs";
+import { browserOf, createSuperuser, origin, password } from "./browser";
 import * as models from "./models";
 import { resetDatabase } from "./setup";
 
@@ -54,45 +53,16 @@ const urls = new Hono()
   .all("/clientes/:id", EditarCliente.handler)
   .get("/inexistente", Inexistente.handler);
 
-const origin = "http://localhost";
-const password = "correcta-123";
 let app: Hono;
-let ip = 0;
 
-/** A browser: keeps the cookies and has its own IP. */
-const browser = () => {
-  const cookies = new Map<string, string>();
-  const address = `10.0.0.${++ip}`;
-  const request = async (path: string, init: RequestInit = {}) => {
-    const headers = new Headers({ Origin: origin, "cf-connecting-ip": address, ...(init.headers as object) });
-    if (cookies.size > 0) headers.set("Cookie", [...cookies].map(([k, v]) => `${k}=${v}`).join("; "));
-    const response = await app.request(path, { ...init, headers });
-    for (const cookie of response.headers.getSetCookie()) {
-      const [, name, value] = cookie.match(/^([^=]+)=([^;]*)/)!;
-      if (/max-age=0/i.test(cookie)) cookies.delete(name!);
-      else cookies.set(name!, value!);
-    }
-    return response;
-  };
-  const post = (path: string, values: Record<string, string> | [string, string][], headers = {}) =>
-    request(path, { method: "POST", body: new URLSearchParams(values), headers });
-  const api = (path: string, body: object, headers = {}) =>
-    request(`/api/auth${path}`, { method: "POST", body: JSON.stringify(body), headers: { "Content-Type": "application/json", ...headers } });
-  return { cookies, get: (path: string, headers = {}) => request(path, { headers }), post, api, login: (email: string, pass = password) => post("/login", { email, password: pass }) };
-};
-
-const createSuperuser = async (email = "Jefa@Example.com") => {
-  for (const { sql, params } of await superuserStatements(modelsIn(models), { name: "Jefa", email, password })) {
-    sqlite.prepare(sql).run(...params);
-  }
-};
+const browser = () => browserOf(app);
 
 /** Creates a user through the admin, as a person would. */
 const createUser = async (email: string, permissions: string[], more: Record<string, string> = {}) => {
   const jefa = browser();
   await jefa.login("jefa@example.com");
   const role = await Role.create({ name: `Rol de ${email}`, permissions });
-  const response = await jefa.post("/admin/users/new", { name: "Ana", email, password, active: "on", roles: String(role.id), ...more });
+  const response = await jefa.post("/admin/user/new", { name: "Ana", email, password, active: "on", roles: String(role.id), ...more });
   expect(response.status).toBe(303);
   return (await User.list({ email }))[0]!;
 };
@@ -207,7 +177,6 @@ test("the home of the admin counts what there is and says what is missing", asyn
   expect(page).toContain("Vacío Rol sin permisos");
   expect(page).not.toContain("Ana No tiene");
   expect(page).not.toContain("Baja No tiene");
-  expect(page).toMatch(/Cliente 1 /);
   expect(page).not.toContain("Todavía no hay roles");
 
   for (let i = 0; i < 6; i++) await User.create({ name: `U${i}`, email: `u${i}@example.com` });
@@ -236,12 +205,12 @@ test("only superusers enter the admin", async () => {
   await createUser("ana@example.com", ["user.update", "user.create", "cliente.view"]);
   const ana = browser();
   await ana.login("ana@example.com");
-  for (const path of ["/admin", "/admin/users", "/admin/users/new", "/admin/users/1", "/admin/roles", "/admin/roles/new", "/admin/roles/1"]) {
+  for (const path of ["/admin", "/admin/user", "/admin/user/new", "/admin/user/1", "/admin/role", "/admin/role/new", "/admin/role/1"]) {
     expect((await ana.get(path)).status).toBe(403);
     expect((await browser().get(path)).status).toBe(303);
   }
-  expect((await ana.post("/admin/users/2", { name: "Ana", email: "ana@example.com", active: "on", superuser: "on" })).status).toBe(403);
-  expect((await ana.post("/admin/roles/1", { name: "x", permissions: "cliente.delete" })).status).toBe(403);
+  expect((await ana.post("/admin/user/2", { name: "Ana", email: "ana@example.com", active: "on", superuser: "on" })).status).toBe(403);
+  expect((await ana.post("/admin/role/1", { name: "x", permissions: "cliente.delete" })).status).toBe(403);
   expect(await Role.get(1)).toMatchObject({ permissions: ["user.update", "user.create", "cliente.view"] });
 });
 
@@ -283,18 +252,18 @@ test("rejects requests from other sites", async () => {
 test("the admin creates roles with the permissions that exist", async () => {
   const jefa = browser();
   await jefa.login("jefa@example.com");
-  const page = await (await jefa.get("/admin/roles/new")).text();
+  const page = await (await jefa.get("/admin/role/new")).text();
   expect(page).toContain('value="factura.aprobar"');
   expect(page).toContain("Aprobar");
   expect(page).not.toContain("session.view");
 
   const marked: [string, string][] = [["name", "Contador"], ["permissions", "factura.view"], ["permissions", "factura.aprobar"]];
-  expect((await jefa.post("/admin/roles/new", marked)).status).toBe(303);
+  expect((await jefa.post("/admin/role/new", marked)).status).toBe(303);
   expect(await Role.get(1)).toMatchObject({ name: "Contador", permissions: ["factura.view", "factura.aprobar"] });
-  expect(await (await jefa.get("/admin/roles/1")).text()).toMatch(/value="factura.aprobar" checked/);
+  expect(await (await jefa.get("/admin/role/1")).text()).toMatch(/value="factura.aprobar" checked/);
 
-  expect((await jefa.post("/admin/roles/new", { name: "Otro", permissions: "session.view" })).status).toBe(422);
-  expect((await jefa.post("/admin/roles/1", { name: "Contador" })).status).toBe(303);
+  expect((await jefa.post("/admin/role/new", { name: "Otro", permissions: "session.view" })).status).toBe(422);
+  expect((await jefa.post("/admin/role/1", { name: "Contador" })).status).toBe(303);
   expect(await Role.get(1)).toMatchObject({ permissions: [] });
 });
 
@@ -303,13 +272,13 @@ test("the admin edits users: roles, password and access", async () => {
   const [jefa, ana] = [browser(), browser()];
   await jefa.login("jefa@example.com");
   await ana.login("ana@example.com");
-  const path = `/admin/users/${user.id}`;
+  const path = `/admin/user/${user.id}`;
   const datos = { name: "Ana", email: "ana@example.com", active: "on" };
 
   const page = await (await jefa.get(path)).text();
   expect(page).toMatch(/name="roles" value="1" checked/);
   expect(page).toMatch(/type="password"[^>]*value=""/);
-  expect(await (await jefa.get("/admin/users")).text()).toContain("Rol de ana@example.com");
+  expect(await (await jefa.get("/admin/user")).text()).toContain("Rol de ana@example.com");
 
   // Without a password it keeps the current one, and the session.
   expect((await jefa.post(path, { ...datos, password: "", roles: "1" })).status).toBe(303);
@@ -346,12 +315,12 @@ test("the last superuser can't be removed", async () => {
   await jefa.login("jefa@example.com");
   const datos = { name: "Jefa", email: "jefa@example.com" };
   for (const kept of ["active", "superuser"]) {
-    const response = await jefa.post("/admin/users/1", { ...datos, [kept]: "on" });
+    const response = await jefa.post("/admin/user/1", { ...datos, [kept]: "on" });
     expect(response.status).toBe(422);
     expect(await response.text()).toContain("Es el último superusuario activo");
   }
   await createSuperuser("otra@example.com");
-  expect((await jefa.post("/admin/users/1", { ...datos, active: "on" })).status).toBe(303);
+  expect((await jefa.post("/admin/user/1", { ...datos, active: "on" })).status).toBe(303);
   expect((await jefa.get("/admin")).status).toBe(403);
 });
 

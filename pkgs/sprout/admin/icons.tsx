@@ -34,3 +34,9 @@ export const RolesIcon = () => (
     <path d="M12 3 4 6v6c0 4.5 3.2 7.6 8 9 4.8-1.4 8-4.5 8-9V6zM9 12l2 2 4-4" />
   </Icon>
 );
+
+export const ModelIcon = () => (
+  <Icon>
+    <path d="M4 5h16v14H4zM4 10h16M10 10v9" />
+  </Icon>
+);
