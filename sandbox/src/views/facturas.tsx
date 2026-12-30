@@ -5,7 +5,7 @@ import { Factura } from "../models";
 const pesos = new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", minimumFractionDigits: 2 });
 
 export class FacturasPage extends View {
-  static meta = { title: "Facturas", lang: "es" };
+  static meta = { title: "Facturas", requires: "factura.view" };
 
   async render() {
     const facturas = await Factura.with("cliente", "proyecto").list();
@@ -14,7 +14,8 @@ export class FacturasPage extends View {
       <>
         <h1>Facturas</h1>
         <p>
-          <a href="/facturas/nueva">Nueva factura</a> · <a href="/clientes/nuevo">Nuevo cliente</a>
+          {this.can("factura.create") && <a href="/facturas/nueva">Nueva factura</a>}{" "}
+          {this.can("cliente.create") && <a href="/clientes/nuevo">Nuevo cliente</a>}
         </p>
         {facturas.length === 0 ? (
           <p>Todavía no hay facturas.</p>
@@ -54,7 +55,6 @@ export class FacturasPage extends View {
 export class NuevaFacturaPage extends FormView {
   static meta = {
     title: "Nueva factura",
-    lang: "es",
     model: Factura,
     fields: ["numero", "cliente", "proyecto", "total", "creada"],
   } satisfies FormMeta<typeof Factura>;
@@ -67,7 +67,6 @@ export class NuevaFacturaPage extends FormView {
 export class EditarFacturaPage extends FormView {
   static meta = {
     title: "Editar factura",
-    lang: "es",
     model: Factura,
     fields: ["numero", "cliente", "proyecto", "total", "estado", "creada"],
   } satisfies FormMeta<typeof Factura>;

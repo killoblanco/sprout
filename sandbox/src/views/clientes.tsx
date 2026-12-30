@@ -5,7 +5,6 @@ import { Cliente } from "../models";
 export class NuevoClientePage extends FormView {
   static meta = {
     title: "Nuevo cliente",
-    lang: "es",
     model: Cliente,
     fields: ["nombre", "nit"],
   } satisfies FormMeta<typeof Cliente>;
@@ -18,7 +17,6 @@ export class NuevoClientePage extends FormView {
 export class EditarClientePage extends FormView {
   static meta = {
     title: "Editar cliente",
-    lang: "es",
     model: Cliente,
     fields: ["nombre", "nit"],
   } satisfies FormMeta<typeof Cliente>;
