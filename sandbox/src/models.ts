@@ -45,4 +45,8 @@ export class Factura extends Model {
   creada = new DateTimeField({ default: () => new Date() });
   cliente = new BelongsTo(() => Cliente);
   proyecto = new BelongsTo(() => Proyecto, { null: true });
+
+  toString() {
+    return this.numero;
+  }
 }

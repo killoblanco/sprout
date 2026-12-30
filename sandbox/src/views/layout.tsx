@@ -21,7 +21,7 @@ export const pagina = (view: View, c: Context, contenido: Child) => (
     path={c.req.path}
     items={[
       ...secciones.filter(({ permiso }) => view.can(permiso)),
-      ...(view.user?.superuser ? [{ href: "/admin", label: "Administración" }] : []),
+      ...(view.can("admin.access") ? [{ href: "/admin", label: "Administración" }] : []),
     ]}
     footer={
       view.user ? (
