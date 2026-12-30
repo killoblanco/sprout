@@ -1,15 +1,23 @@
 #!/usr/bin/env node
+import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join, resolve } from "node:path";
 import { createInterface } from "node:readline/promises";
+import { Writable } from "node:stream";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 
-const usage = `Usage: sprout makemigrations [name] [--models src/models.ts] [--dir migrations]
+const usage = `Usage:
 
-Compares the models with the last snapshot and writes the SQL of the changes.
-Apply it with: cf d1 migrations apply <database-id>`;
+sprout makemigrations [name] [--models src/models.ts] [--dir migrations]
+  Compares the models with the last snapshot and writes the SQL of the changes.
+  Apply it with: cf d1 migrations apply <database-id>
+
+sprout createsuperuser <database-id> [--local] [--models src/models.ts]
+  Asks for an email and a password, and creates a user that can do everything.
+  If the email already exists, makes that user a superuser and changes the password.
+  Without --local, it changes the real database in Cloudflare.`;
 
 const findModels = (path) => {
   const candidates = path ? [path] : ["src/models.ts", "src/models/index.ts"];
@@ -120,16 +128,59 @@ const makeMigrations = (name, { models: modelsPath, dir }) =>
     if (lost.length > 0) console.warn(`Warning: applying it deletes the data of ${lost.join(", ")}`);
   });
 
+const createSuperuser = async (databaseId, { models: modelsPath, local }) => {
+  // The output is muted while the password is written.
+  let muted = false;
+  const output = new Writable({
+    write(chunk, encoding, done) {
+      if (!muted) process.stdout.write(chunk, encoding);
+      done();
+    },
+  });
+  const prompt = createInterface({ input: process.stdin, output, terminal: process.stdin.isTTY });
+  const lines = prompt[Symbol.asyncIterator]();
+  const ask = async (question, hidden = false) => {
+    process.stdout.write(question);
+    muted = hidden;
+    const { value, done } = await lines.next();
+    muted = false;
+    if (hidden) process.stdout.write("\n");
+    if (done) throw new Error("Cancelled");
+    return value;
+  };
+
+  let input;
+  try {
+    input = { email: await ask("Email: "), name: await ask("Name: "), password: await ask("Password: ", true) };
+    if (input.password !== (await ask("Repeat the password: ", true))) throw new Error("The passwords are different");
+  } finally {
+    prompt.close();
+  }
+
+  const statements = await withLoader(async (load) => {
+    const { modelsIn } = await load(fileURLToPath(new URL("./migrations/generate.ts", import.meta.url)));
+    const { superuserStatements } = await load(fileURLToPath(new URL("./auth/superuser.ts", import.meta.url)));
+    return superuserStatements(modelsIn(await load(findModels(modelsPath))), input);
+  });
+
+  const args = ["d1", "raw", databaseId, ...(local ? ["--local"] : []), "--batch", JSON.stringify(statements)];
+  const { status, error, stdout, stderr } = spawnSync("cf", args, { encoding: "utf8" });
+  if (error) throw new Error(`Can't run cf: ${error.message}. Use this command through "pnpm exec" in the folder of your app`);
+  if (status !== 0) throw new Error(`The user was not created:\n${stderr || stdout}`);
+  console.log(`${input.email.trim()} is now a superuser of the ${local ? "local" : "remote"} database`);
+};
+
 try {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
-    options: { models: { type: "string" }, dir: { type: "string", default: "migrations" }, help: { type: "boolean", short: "h" } },
+    options: { models: { type: "string" }, dir: { type: "string", default: "migrations" }, local: { type: "boolean" }, help: { type: "boolean", short: "h" } },
   });
   const [command, name, ...rest] = positionals;
 
   if (values.help) console.log(usage);
-  else if (command !== "makemigrations" || rest.length > 0) throw new Error(usage);
-  else await makeMigrations(name, values);
+  else if (command === "makemigrations" && rest.length === 0) await makeMigrations(name, values);
+  else if (command === "createsuperuser" && name && rest.length === 0) await createSuperuser(name, values);
+  else throw new Error(usage);
 } catch (error) {
   console.error(error.message);
   process.exitCode = 1;
