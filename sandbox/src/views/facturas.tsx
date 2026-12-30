@@ -1,58 +1,61 @@
-import { type FormMeta, FormView, View } from "@kevolution/sprout/views";
+import { Badge, Button, DataTable } from "@kevolution/sprout/ui";
+import { type FormMeta, View } from "@kevolution/sprout/views";
 import type { Context } from "hono";
 import { Factura } from "../models";
+import { FormPage, pagina } from "./layout";
 
 const pesos = new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", minimumFractionDigits: 2 });
+const colores = { borrador: "outline", enviada: "secondary", pagada: "default" } as const;
+const enlace = "font-medium underline-offset-4 hover:underline";
 
 export class FacturasPage extends View {
   static meta = { title: "Facturas", requires: "factura.view" };
 
-  async render() {
+  async render(c: Context) {
     const facturas = await Factura.with("cliente", "proyecto").list();
 
-    return (
+    return pagina(
+      this,
+      c,
       <>
-        <h1>Facturas</h1>
-        <p>
-          {this.can("factura.create") && <a href="/facturas/nueva">Nueva factura</a>}{" "}
-          {this.can("cliente.create") && <a href="/clientes/nuevo">Nuevo cliente</a>}
-        </p>
-        {facturas.length === 0 ? (
-          <p>Todavía no hay facturas.</p>
-        ) : (
-          <table>
-            <thead>
-              <tr>
-                <th>Número</th>
-                <th>Cliente</th>
-                <th>Proyecto</th>
-                <th>Estado</th>
-                <th>Total</th>
-              </tr>
-            </thead>
-            <tbody>
-              {facturas.map((factura) => (
-                <tr>
-                  <td>
-                    <a href={`/facturas/${factura.id}`}>{factura.numero}</a>
-                  </td>
-                  <td>
-                    <a href={`/clientes/${factura.cliente.id}`}>{factura.cliente.nombre}</a>
-                  </td>
-                  <td>{factura.proyecto?.nombre ?? "—"}</td>
-                  <td>{factura.estado}</td>
-                  <td>{pesos.format(factura.total / 100)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </>
+        <div class="flex flex-wrap items-center justify-between gap-4">
+          <h1 class="text-2xl font-semibold">Facturas</h1>
+          {this.can("factura.create") && <Button href="/facturas/nueva">Nueva factura</Button>}
+        </div>
+        <DataTable
+          rows={facturas}
+          empty="Todavía no hay facturas."
+          columns={[
+            {
+              header: "Número",
+              cell: (factura) => (
+                <a href={`/facturas/${factura.id}`} class={enlace} translate="no">
+                  {factura.numero}
+                </a>
+              ),
+            },
+            {
+              header: "Cliente",
+              cell: ({ cliente }) => (
+                <a href={`/clientes/${cliente.id}`} class={enlace}>
+                  {cliente.nombre}
+                </a>
+              ),
+            },
+            { header: "Proyecto", cell: (factura) => factura.proyecto?.nombre ?? "—" },
+            {
+              header: "Estado",
+              cell: ({ estado }) => <Badge variant={colores[estado as keyof typeof colores]}>{estado}</Badge>,
+            },
+            { header: "Total", numeric: true, cell: (factura) => pesos.format(factura.total / 100) },
+          ]}
+        />
+      </>,
     );
   }
 }
 
-export class NuevaFacturaPage extends FormView {
+export class NuevaFacturaPage extends FormPage {
   static meta = {
     title: "Nueva factura",
     model: Factura,
@@ -64,7 +67,7 @@ export class NuevaFacturaPage extends FormView {
   }
 }
 
-export class EditarFacturaPage extends FormView {
+export class EditarFacturaPage extends FormPage {
   static meta = {
     title: "Editar factura",
     model: Factura,

@@ -1,8 +1,9 @@
-import { type FormMeta, FormView } from "@kevolution/sprout/views";
+import type { FormMeta } from "@kevolution/sprout/views";
 import type { Context } from "hono";
 import { Cliente } from "../models";
+import { FormPage } from "./layout";
 
-export class NuevoClientePage extends FormView {
+export class NuevoClientePage extends FormPage {
   static meta = {
     title: "Nuevo cliente",
     model: Cliente,
@@ -14,7 +15,7 @@ export class NuevoClientePage extends FormView {
   }
 }
 
-export class EditarClientePage extends FormView {
+export class EditarClientePage extends FormPage {
   static meta = {
     title: "Editar cliente",
     model: Cliente,
