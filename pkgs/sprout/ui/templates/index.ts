@@ -1,3 +1,3 @@
-import BaseLayout from "./base";
+import BaseTemplate from "./base";
 
-export { BaseLayout };
+export { BaseTemplate };
