@@ -13,7 +13,7 @@ When the assistant adds a **new** node dependency, it must (a) place the package
 in the correct section (`dependencies` vs `devDependencies`) after validating
 its intended use, and (b) pin it to an **exact version** — for every supported
 package manager (npm, yarn, pnpm, bun). This rule is **behavioral guidance
-only**: unlike the commit rule, there is **no enforcing `PreToolUse` hook**.
+only**: there is **no enforcing `PreToolUse` hook**.
 
 ### Scope: new dependencies only
 
@@ -126,5 +126,3 @@ Assistant: "packageManager field says pnpm@9.1.0 — use pnpm? Context7 shows
 User: "Yes."
 Assistant: pnpm add lodash@4.17.21 --save-exact                    # ✅ exact, right section
 ```
-
-Reference: [node-dependency-install spec](../../specs/node-dependency-install.md)

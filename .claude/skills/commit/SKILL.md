@@ -9,11 +9,9 @@ Create commits that follow **Conventional Commits v1.0.0** with an **emoji (gitm
 Analyze the repository state, group **all** changes into several logical commits, write each message
 **in English**, and **execute** them.
 
-> **Authorization.** The assistant never commits on its own initiative (see
-> [.claude/rules/commit.md](../../rules/commit.md)). Invoking this skill — or a user trigger phrase
-> like "commit the changes" / "puedes hacer los commits" — **is** the explicit order.
-> A `PreToolUse` hook blocks any `git commit` that lacks the authorization signal this skill sets
-> (step 4).
+> **Authorization.** The assistant never commits on its own initiative. Invoking this skill — or a
+> user trigger phrase like "commit the changes" / "puedes hacer los commits" — **is** the explicit
+> order.
 
 ## Message format
 
@@ -139,18 +137,7 @@ Group **all** changes (including untracked) into **several commits**, split by *
 Before executing, **explicitly list** to the user the untracked (new) files that will enter the
 history, grouped by commit. This makes what's added visible.
 
-### 4. Set the authorization signal
-
-Right before committing, create the ephemeral flag the `PreToolUse` hook requires:
-
-```bash
-printf '%s' "$(date +%s)" > "$(git rev-parse --git-dir)/claude-commit-auth"
-```
-
-It lives inside the `.git/` directory (git never lists or commits it) and **expires on its own** (the
-hook ignores it after a few minutes), so authorization never stays "stuck" across sessions.
-
-### 5. Create each commit
+### 4. Create each commit
 
 For **each group**, stage **only** its files (specific paths, **never** `git add -A`) and commit:
 
@@ -161,19 +148,10 @@ git commit -m "<emoji> <type>(<scope>): <description>" [-m "<body>"] [-m "<foote
 
 - **Never** use `--no-verify`. If the repo has pre-commit hooks, let them run normally.
 - If a **pre-commit hook fails** and blocks a commit: **stop**, show the hook's error to the user,
-  **do not continue** with the remaining commits, and don't try to skip the hook. Go straight to
-  step 6 to clean up the signal.
+  **do not continue** with the remaining commits, and don't try to skip the hook.
 - Don't run lint/tests/type-check on your own (out of scope).
 
-### 6. Remove the authorization signal (always)
-
-No matter what happens — whether you finish the commits or abort on a failure — delete the flag:
-
-```bash
-rm -f "$(git rev-parse --git-dir)/claude-commit-auth"
-```
-
-### 7. Report
+### 5. Report
 
 Show the created commits and the final state:
 
