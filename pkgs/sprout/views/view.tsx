@@ -1,6 +1,7 @@
 import type { Context, Handler } from "hono";
 import { html } from "hono/html";
 import type { JSX } from "hono/jsx/jsx-runtime";
+import type { ContentfulStatusCode } from "hono/utils/http-status";
 import BaseTemplate from "../ui/templates/base";
 
 export class View {
@@ -11,19 +12,26 @@ export class View {
     throw new Error(`${this.constructor.name} must implement render()`);
   }
 
-  static get handler(): Handler {
-    return async (c) => {
-      const view = new this();
-      const content = await view.render(c);
+  /** Answers the request. By default, with the page of `render()`. */
+  respond(c: Context): Response | Promise<Response> {
+    return this.page(c);
+  }
 
-      return c.html(
-        html`<!DOCTYPE html>${(
-          <BaseTemplate title={view.title} lang={view.lang}>
-            {content}
-          </BaseTemplate>
-        )}`,
-      );
-    };
+  static get handler(): Handler {
+    return (c) => new this().respond(c);
+  }
+
+  protected async page(c: Context, status: ContentfulStatusCode = 200): Promise<Response> {
+    const content = await this.render(c);
+
+    return c.html(
+      html`<!DOCTYPE html>${(
+        <BaseTemplate title={this.title} lang={this.lang}>
+          {content}
+        </BaseTemplate>
+      )}`,
+      status,
+    );
   }
 }
 
