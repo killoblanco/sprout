@@ -1,9 +1,12 @@
 import type { Child } from "hono/jsx";
 import { classes, focusRing, type Props } from "./props";
 
-/** Give it the usual `<thead>` and `<tbody>`. If it doesn't fit, it scrolls by itself. */
+/**
+ * Give it the usual `<thead>` and `<tbody>`. If it doesn't fit, it scrolls by itself. It is `relative` to keep inside
+ * the texts with `sr-only`, which would widen the page.
+ */
 export const Table = ({ class: extra, ...props }: Props<"table">) => (
-  <div class={classes("min-w-0 overflow-x-auto rounded-lg border border-border", extra)}>
+  <div class={classes("relative min-w-0 overflow-x-auto rounded-lg border border-border", extra)}>
     <table
       class={classes(
         "w-full text-sm [&_td]:px-4 [&_td]:py-3 [&_th]:h-10 [&_th]:px-4 [&_th]:text-left [&_th]:font-medium",
