@@ -7,6 +7,8 @@ pnpm dev
 pnpm run deploy
 ```
 
+It applies the pending migrations to the real database, and publishes the code only if they work.
+
 After changing `src/models.ts`, write the migration and apply it to the local database. The ID is the one of `DB` in `cloudflare.config.ts`:
 
 ```txt
@@ -20,7 +22,9 @@ To log in, write a secret in `.dev.vars` (see `.dev.vars.example`) and create th
 pnpm exec sprout createsuperuser <id> --local
 ```
 
-What `/admin` shows of each model is in `src/admin.tsx`. Sprout loads that file and `src/models.ts` by itself.
+It is a blog, made with the plugin of `pkgs/blog`: `src/index.ts` turns it on, and `src/models.ts` has its posts. They are written in `/admin`.
+
+To change what `/admin` shows of a model, export a `ModelAdmin` from `src/admin.tsx`. Sprout loads that file and `src/models.ts` by itself.
 
 The styles are in `src/app.css`, which Tailwind compiles.
 

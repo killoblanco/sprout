@@ -1,8 +1,8 @@
 {
   "dialect": "sqlite",
-  "id": "53b24c9d-57b1-48b5-9f32-a137f4675c4f",
+  "id": "807613a9-5c37-4afe-81a3-db6502d48461",
   "prevIds": [
-    "08a70d90-457f-4d41-a4c2-2debd58d096b"
+    "53b24c9d-57b1-48b5-9f32-a137f4675c4f"
   ],
   "version": "7",
   "ddl": [
@@ -11,15 +11,11 @@
       "entityType": "tables"
     },
     {
-      "name": "cliente",
+      "name": "post",
       "entityType": "tables"
     },
     {
-      "name": "proyecto",
-      "entityType": "tables"
-    },
-    {
-      "name": "factura",
+      "name": "blog_category",
       "entityType": "tables"
     },
     {
@@ -137,7 +133,7 @@
       "entityType": "columns"
     },
     {
-      "table": "cliente",
+      "table": "post",
       "name": "id",
       "type": "integer",
       "notNull": false,
@@ -147,8 +143,8 @@
       "entityType": "columns"
     },
     {
-      "table": "cliente",
-      "name": "nombre",
+      "table": "post",
+      "name": "title",
       "type": "text",
       "notNull": true,
       "autoincrement": false,
@@ -157,8 +153,8 @@
       "entityType": "columns"
     },
     {
-      "table": "cliente",
-      "name": "nit",
+      "table": "post",
+      "name": "slug",
       "type": "text",
       "notNull": true,
       "autoincrement": false,
@@ -167,7 +163,87 @@
       "entityType": "columns"
     },
     {
-      "table": "proyecto",
+      "table": "post",
+      "name": "summary",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "post",
+      "name": "body",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "post",
+      "name": "cover",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "post",
+      "name": "cover_alt",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "post",
+      "name": "category_id",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "post",
+      "name": "published_at",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "post",
+      "name": "updated_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "post",
+      "name": "author_id",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "blog_category",
       "name": "id",
       "type": "integer",
       "notNull": false,
@@ -177,8 +253,8 @@
       "entityType": "columns"
     },
     {
-      "table": "proyecto",
-      "name": "nombre",
+      "table": "blog_category",
+      "name": "name",
       "type": "text",
       "notNull": true,
       "autoincrement": false,
@@ -187,80 +263,10 @@
       "entityType": "columns"
     },
     {
-      "table": "proyecto",
-      "name": "cliente_id",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "factura",
-      "name": "id",
-      "type": "integer",
-      "notNull": false,
-      "autoincrement": true,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "factura",
-      "name": "numero",
+      "table": "blog_category",
+      "name": "slug",
       "type": "text",
       "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "factura",
-      "name": "total",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "factura",
-      "name": "estado",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": "'borrador'",
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "factura",
-      "name": "creada",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "factura",
-      "name": "cliente_id",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "factura",
-      "name": "proyecto_id",
-      "type": "integer",
-      "notNull": false,
       "autoincrement": false,
       "default": null,
       "generated": null,
@@ -637,11 +643,11 @@
       "entityType": "columns"
     },
     {
-      "table": "proyecto",
-      "name": "proyecto_cliente_id_idx",
+      "table": "post",
+      "name": "post_category_id_idx",
       "columns": [
         {
-          "value": "cliente_id",
+          "value": "category_id",
           "isExpression": false
         }
       ],
@@ -651,25 +657,11 @@
       "entityType": "indexes"
     },
     {
-      "table": "factura",
-      "name": "factura_cliente_id_idx",
+      "table": "post",
+      "name": "post_author_id_idx",
       "columns": [
         {
-          "value": "cliente_id",
-          "isExpression": false
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "origin": "manual",
-      "entityType": "indexes"
-    },
-    {
-      "table": "factura",
-      "name": "factura_proyecto_id_idx",
-      "columns": [
-        {
-          "value": "proyecto_id",
+          "value": "author_id",
           "isExpression": false
         }
       ],
@@ -735,12 +727,12 @@
       "entityType": "indexes"
     },
     {
-      "table": "proyecto",
-      "name": "fk_proyecto_cliente_id_cliente_id_fk",
+      "table": "post",
+      "name": "fk_post_category_id_blog_category_id_fk",
       "columns": [
-        "cliente_id"
+        "category_id"
       ],
-      "tableTo": "cliente",
+      "tableTo": "blog_category",
       "columnsTo": [
         "id"
       ],
@@ -750,27 +742,12 @@
       "entityType": "fks"
     },
     {
-      "table": "factura",
-      "name": "fk_factura_cliente_id_cliente_id_fk",
+      "table": "post",
+      "name": "fk_post_author_id_user_id_fk",
       "columns": [
-        "cliente_id"
+        "author_id"
       ],
-      "tableTo": "cliente",
-      "columnsTo": [
-        "id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "NO ACTION",
-      "nameExplicit": false,
-      "entityType": "fks"
-    },
-    {
-      "table": "factura",
-      "name": "fk_factura_proyecto_id_proyecto_id_fk",
-      "columns": [
-        "proyecto_id"
-      ],
-      "tableTo": "proyecto",
+      "tableTo": "user",
       "columnsTo": [
         "id"
       ],
@@ -849,8 +826,8 @@
       "entityType": "pks"
     },
     {
-      "table": "cliente",
-      "name": "cliente_pk",
+      "table": "post",
+      "name": "post_pk",
       "columns": [
         "id"
       ],
@@ -858,17 +835,8 @@
       "entityType": "pks"
     },
     {
-      "table": "proyecto",
-      "name": "proyecto_pk",
-      "columns": [
-        "id"
-      ],
-      "nameExplicit": false,
-      "entityType": "pks"
-    },
-    {
-      "table": "factura",
-      "name": "factura_pk",
+      "table": "blog_category",
+      "name": "blog_category_pk",
       "columns": [
         "id"
       ],
@@ -939,19 +907,28 @@
       "entityType": "uniques"
     },
     {
-      "table": "cliente",
-      "name": "cliente_nit_unique",
+      "table": "post",
+      "name": "post_slug_unique",
       "columns": [
-        "nit"
+        "slug"
       ],
       "nameExplicit": false,
       "entityType": "uniques"
     },
     {
-      "table": "factura",
-      "name": "factura_numero_unique",
+      "table": "blog_category",
+      "name": "blog_category_name_unique",
       "columns": [
-        "numero"
+        "name"
+      ],
+      "nameExplicit": false,
+      "entityType": "uniques"
+    },
+    {
+      "table": "blog_category",
+      "name": "blog_category_slug_unique",
+      "columns": [
+        "slug"
       ],
       "nameExplicit": false,
       "entityType": "uniques"
@@ -982,7 +959,286 @@
       ],
       "nameExplicit": false,
       "entityType": "uniques"
+    },
+    {
+      "name": "cliente",
+      "entityType": "tables"
+    },
+    {
+      "name": "proyecto",
+      "entityType": "tables"
+    },
+    {
+      "name": "factura",
+      "entityType": "tables"
+    },
+    {
+      "table": "cliente",
+      "name": "id",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": true,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "cliente",
+      "name": "nombre",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "cliente",
+      "name": "nit",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "proyecto",
+      "name": "id",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": true,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "proyecto",
+      "name": "nombre",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "proyecto",
+      "name": "cliente_id",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "factura",
+      "name": "id",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": true,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "factura",
+      "name": "numero",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "factura",
+      "name": "total",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "factura",
+      "name": "estado",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'borrador'",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "factura",
+      "name": "creada",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "factura",
+      "name": "cliente_id",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "factura",
+      "name": "proyecto_id",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "proyecto",
+      "name": "proyecto_cliente_id_idx",
+      "columns": [
+        {
+          "value": "cliente_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "factura",
+      "name": "factura_cliente_id_idx",
+      "columns": [
+        {
+          "value": "cliente_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "factura",
+      "name": "factura_proyecto_id_idx",
+      "columns": [
+        {
+          "value": "proyecto_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "proyecto",
+      "name": "fk_proyecto_cliente_id_cliente_id_fk",
+      "columns": [
+        "cliente_id"
+      ],
+      "tableTo": "cliente",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "factura",
+      "name": "fk_factura_cliente_id_cliente_id_fk",
+      "columns": [
+        "cliente_id"
+      ],
+      "tableTo": "cliente",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "factura",
+      "name": "fk_factura_proyecto_id_proyecto_id_fk",
+      "columns": [
+        "proyecto_id"
+      ],
+      "tableTo": "proyecto",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "cliente",
+      "name": "cliente_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "proyecto",
+      "name": "proyecto_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "factura",
+      "name": "factura_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "cliente",
+      "name": "cliente_nit_unique",
+      "columns": [
+        "nit"
+      ],
+      "nameExplicit": false,
+      "entityType": "uniques"
+    },
+    {
+      "table": "factura",
+      "name": "factura_numero_unique",
+      "columns": [
+        "numero"
+      ],
+      "nameExplicit": false,
+      "entityType": "uniques"
     }
   ],
-  "renames": []
+  "renames": [],
+  "kept": [
+    "cliente",
+    "proyecto",
+    "factura"
+  ]
 }
