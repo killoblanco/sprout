@@ -83,7 +83,7 @@ const stylesOf = (page: string) => [...page.matchAll(/<link rel="stylesheet" hre
 const render = async (content: Child) => String(await (<>{content}</>).toString());
 
 const everything = () => (
-  <Layout brand={<Logo />} items={[{ href: "/a", label: "A" }, { href: "/a/b", label: "B" }]} path="/a/b/c" lang="es-CO" footer="pie">
+  <Layout brand={<Logo />} items={[{ href: "/a", label: "A" }, { href: "/a/b", label: "B" }, { label: "C", items: [{ href: "/c", label: "D" }] }]} path="/a/b/c" lang="es-CO" footer="pie">
     {(["default", "secondary", "outline", "ghost", "destructive", "link"] as const).map((variant) => (
       <Button variant={variant}>x</Button>
     ))}

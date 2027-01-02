@@ -40,3 +40,15 @@ export const ModelIcon = () => (
     <path d="M4 5h16v14H4zM4 10h16M10 10v9" />
   </Icon>
 );
+
+export const PluginIcon = () => (
+  <Icon>
+    <path d="m12 3 9 5-9 5-9-5zM3 12.5l9 5 9-5M3 17l9 5 9-5" />
+  </Icon>
+);
+
+export const AccessIcon = () => (
+  <Icon>
+    <path d="M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4" />
+  </Icon>
+);

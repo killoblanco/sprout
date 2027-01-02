@@ -4,6 +4,7 @@ import { Admin } from "./admin/admin";
 import Auth, { type AuthOptions } from "./auth/auth";
 import { discover } from "./discover";
 import { modelsIn } from "./models/registry";
+import type { Plugin, PluginParts } from "./plugin";
 import { setSettings, type Settings, type UiOptions } from "./settings";
 import { stylesheetPath } from "./ui";
 import { css, version } from "./ui/stylesheet";
@@ -11,6 +12,8 @@ import { LoginView, LogoutView } from "./views/login-view";
 
 interface SproutOptions<E extends Env> {
   urls?: Hono<E>;
+  /** Such as the blog: `[blog({ path: "/blog" })]`. */
+  plugins?: readonly Plugin[];
   /** Time zone of the dates in the forms, such as "America/Bogota". */
   timeZone?: string;
   /** Language of the views that don't have one in their meta. */
@@ -26,11 +29,13 @@ interface SproutOptions<E extends Env> {
 
 class Sprout {
   init<E extends Env>(options: SproutOptions<E> = {}): Hono<E> {
-    const { urls, timeZone = "UTC", lang = "en", models = discover("models"), admin = discover("admin"), auth, ui = {} } = options;
+    const { urls, plugins = [], timeZone = "UTC", lang = "en", auth, ui = {} } = options;
+    const { models = discover("models"), admin = discover("admin") } = options;
     // Throws now if the time zone doesn't exist, instead of in the first form with a date.
     new Intl.DateTimeFormat("en", { timeZone });
 
     const known = modelsIn(models);
+    const parts = plugins.map((plugin) => plugin({ models: known }));
     const app = new Hono<E>();
     const settings = { timeZone, lang, auth: auth ? new Auth(known, auth) : null, models: known, ui };
 
@@ -42,9 +47,10 @@ class Sprout {
     app.use(csrf());
     this.mountStyles(app);
     if (urls) app.route("", urls);
+    for (const plugin of parts) if (plugin.urls) app.route("", plugin.urls);
     if (settings.auth) {
       this.mountAuthViews(app);
-      this.mountAdmin(app, admin, settings);
+      this.mountAdmin(app, admin, settings, parts);
     }
 
     return app;
@@ -69,9 +75,9 @@ class Sprout {
     app.all("/logout", LogoutView.handler);
   }
 
-  /** Creates the admin from what `src/admin.tsx` exports. Override it for an app without one. */
-  protected mountAdmin<E extends Env>(app: Hono<E>, module: Record<string, unknown>, settings: Settings) {
-    const admin = Admin.in(module, settings.auth);
+  /** Creates the admin from what `src/admin.tsx` and the plugins export. Override it for an app without one. */
+  protected mountAdmin<E extends Env>(app: Hono<E>, module: Record<string, unknown>, settings: Settings, plugins: PluginParts[]) {
+    const admin = Admin.in(module, settings.auth, plugins);
     app.route(admin.path, admin.urls);
   }
 }

@@ -6,9 +6,13 @@ import { authModels, Role } from "../auth/models";
 import { adminAccess } from "../auth/permissions";
 import { labelOf } from "../forms/form";
 import type { Row } from "../models";
+import { TextField } from "../models/fields/fields";
 import { fieldsOf, type AnyModel } from "../models/table";
+import { type Text, textIn } from "../models/text";
+import type { PluginParts } from "../plugin";
 import type { Settings } from "../settings";
 import { Button, Layout, Logo } from "../ui";
+import type { LayoutItem, LayoutLink } from "../ui/components/layout";
 import { classes, focusRing } from "../ui/components/props";
 import { uiMessages } from "../ui/messages";
 import { DeleteView, nameOf } from "../views/delete-view";
@@ -18,7 +22,7 @@ import { metaOf } from "../views/meta";
 import { View } from "../views/view";
 import { AuthAdmin, RoleAdmin, UserAdmin } from "./auth-admins";
 import { Home } from "./home";
-import { HomeIcon, ModelIcon, RolesIcon, UsersIcon } from "./icons";
+import { AccessIcon, HomeIcon, ModelIcon, PluginIcon, RolesIcon, UsersIcon } from "./icons";
 import { adminMetaOf, ModelAdmin, type AdminAction, type AdminMeta } from "./model-admin";
 
 /** A model of the admin, ready to create its pages. */
@@ -33,11 +37,24 @@ export interface Entry {
   /** Inside a sentence, such as "factura". */
   label: (lang: string) => string;
   onlySuperusers: boolean;
+  /** Where it goes in the menu: the title of its plugin, or "Access" for users and roles. */
+  group?: Text;
 }
 
 /** The classes of `Base` that a module exports. */
 const exported = <T extends abstract new (...args: any[]) => unknown>(module: Record<string, unknown>, Base: T) =>
   [...new Set(Object.values(module))].filter((value): value is T => typeof value === "function" && value.prototype instanceof Base);
+
+/** What the app exports plus the `ModelAdmin` of its plugins, except for the models that the app already manages. */
+const withPlugins = (module: Record<string, unknown>, plugins: PluginParts[]): Record<string, unknown> => {
+  const managed = new Set(exported(module, ModelAdmin).map((admin) => adminMetaOf(admin).model));
+  const others = plugins.flatMap(({ admin = {} }) => exported(admin, ModelAdmin)).filter((admin) => !managed.has(adminMetaOf(admin).model));
+  return { ...module, ...Object.fromEntries(others.map((admin, index) => [`plugin ${index}`, admin])) };
+};
+
+/** The title of the plugin of each model. It is by model, so one that the app manages itself stays in its group. */
+const groupsOf = (plugins: PluginParts[]) =>
+  new Map(plugins.flatMap(({ admin = {}, title }) => exported(admin, ModelAdmin).map((own) => [adminMetaOf(own).model, title] as const)));
 
 /**
  * The admin of an app: finds its `ModelAdmin` and creates the menu, the lists, the forms and the pages to delete.
@@ -50,23 +67,24 @@ export class Admin {
   readonly path: string;
   private readonly entries: Entry[];
 
-  /** With what `src/admin.tsx` exports. */
+  /** With what `src/admin.tsx` exports, and the plugins. */
   constructor(
     module: Record<string, unknown>,
     private readonly auth: Auth,
+    plugins: PluginParts[] = [],
   ) {
     const { title = "Sprout", path = "/admin" } = metaOf<any>(this.constructor as typeof Admin, ["title", "path"]);
     if (!/^(\/[\w-]+)+$/.test(path)) throw new Error(`The path of the admin is "${path}", which is not like "/admin"`);
     this.title = title;
     this.path = path;
-    this.entries = this.find(module);
+    this.entries = this.find(withPlugins(module, plugins), groupsOf(plugins));
   }
 
   /** The `Admin` that a module exports, or this one. */
-  static in(module: Record<string, unknown>, auth: Settings["auth"]): Admin {
+  static in(module: Record<string, unknown>, auth: Settings["auth"], plugins: PluginParts[] = []): Admin {
     const [Own = Admin, other] = exported(module, Admin);
     if (other) throw new Error(`Only one class can extend Admin, not ${Own.name} and ${other.name}`);
-    return new Own(module, auth!);
+    return new Own(module, auth!, plugins);
   }
 
   /** What someone can see in the menu. */
@@ -92,7 +110,7 @@ export class Admin {
     return urls;
   }
 
-  private find(module: Record<string, unknown>): Entry[] {
+  private find(module: Record<string, unknown>, groups: ReturnType<typeof groupsOf>): Entry[] {
     const { auth } = this;
     const found = exported(module, ModelAdmin);
     const own = found.filter((admin) => !(admin.prototype instanceof AuthAdmin));
@@ -118,7 +136,7 @@ export class Admin {
         throw new Error(`${admin.name} manages "${table}", which is not in your models. Export it from src/models.ts`);
       }
       models.set(model, admin.name);
-      return [this.entry(admin, model, meta, <ModelIcon />)];
+      return [{ ...this.entry(admin, model, meta, <ModelIcon />), group: groups.get(model) }];
     });
 
     const theOne = (Base: typeof UserAdmin | typeof RoleAdmin) => {
@@ -128,7 +146,9 @@ export class Admin {
     };
     const [Users, Roles] = [theOne(UserAdmin), theOne(RoleAdmin)];
     // The order in which a module exports is not the same in production.
-    entries.sort((a, b) => a.title("en").localeCompare(b.title("en")));
+    // The ones of the plugins go after the ones of the app, and each group stays together.
+    const groupOf = ({ group = "" }: Entry) => textIn(group, "en");
+    entries.sort((a, b) => groupOf(a).localeCompare(groupOf(b)) || a.title("en").localeCompare(b.title("en")));
     return [
       ...entries,
       this.entry(Users, auth.User as unknown as AnyModel, adminMetaOf(Users), <UsersIcon />),
@@ -146,9 +166,10 @@ export class Admin {
       meta,
       icon,
       path: `${this.path}/${table}`,
-      title: (lang) => meta.title ?? (people ? authMessages(lang).users : roles ? authMessages(lang).roles : label),
-      label: (lang) => (people ? authMessages(lang).user.toLowerCase() : roles ? authMessages(lang).role.toLowerCase() : nameOf(model.meta)),
+      title: (lang) => textIn(meta.title ?? (people ? authMessages(lang).users : roles ? authMessages(lang).roles : label), lang),
+      label: (lang) => (people ? authMessages(lang).user.toLowerCase() : roles ? authMessages(lang).role.toLowerCase() : nameOf(model.meta, lang)),
       onlySuperusers: admin.prototype instanceof AuthAdmin,
+      group: people || roles ? (lang) => authMessages(lang).access : undefined,
     };
   }
 
@@ -184,7 +205,8 @@ export class Admin {
     const admin = this;
     const { ModelAdmin, model, meta, path } = entry;
     const base = { model, styles: "sprout" as const };
-    const visible = [...fieldsOf(model)].filter(([, field]) => !field.secret && !field.multiple).map(([name]) => name);
+    const isLong = (field: unknown) => field instanceof TextField.base && field.options.multiline;
+    const visible = [...fieldsOf(model)].filter(([, f]) => !f.secret && !f.multiple && !isLong(f)).map(([name]) => name);
 
     class List extends ListView {
       static override meta: any = {
@@ -289,6 +311,24 @@ export class Admin {
     return { List, New, Edit, Delete };
   }
 
+  private menu(view: View): LayoutItem[] {
+    const items: LayoutItem[] = [{ href: this.path, label: authMessages(view.lang).home, icon: <HomeIcon /> }];
+    const groups = new Map<string, LayoutLink[]>();
+    for (const { path: href, title, icon, group, onlySuperusers } of this.entriesFor(view)) {
+      const link = { href, label: title(view.lang), icon };
+      if (!group) {
+        items.push(link);
+        continue;
+      }
+      const label = textIn(group, view.lang);
+      const links = groups.get(label) ?? [];
+      if (links.length === 0) items.push({ label, icon: onlySuperusers ? <AccessIcon /> : <PluginIcon />, items: links });
+      groups.set(label, links);
+      links.push(link);
+    }
+    return items;
+  }
+
   /** Everything in the admin has the same menu. */
   private page(view: View, c: Context, content: Child) {
     const messages = authMessages(view.lang);
@@ -307,10 +347,7 @@ export class Admin {
         }
         lang={view.lang}
         path={c.req.path}
-        items={[
-          { href: this.path, label: messages.home, icon: <HomeIcon /> },
-          ...this.entriesFor(view).map((entry) => ({ href: entry.path, label: entry.title(view.lang), icon: entry.icon })),
-        ]}
+        items={this.menu(view)}
         footer={
           <>
             <div class="grid px-2" translate="no">
