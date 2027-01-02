@@ -10,8 +10,9 @@ import { parseArgs } from "node:util";
 
 const usage = `Usage:
 
-sprout makemigrations [name] [--models src/models.ts] [--dir migrations]
+sprout makemigrations [name] [--drop] [--models src/models.ts] [--dir migrations]
   Compares the models with the last snapshot and writes the SQL of the changes.
+  The tables of the models that are gone stay as they are. --drop deletes them, and the fields that are gone.
   Apply it with: cf d1 migrations apply <database-id>
 
 sprout createsuperuser <database-id> [--local] [--models src/models.ts]
@@ -41,7 +42,8 @@ const withLoader = async (task) => {
     appType: "custom",
     server: { middlewareMode: true, watch: null, ws: false },
     optimizeDeps: { noDiscovery: true },
-    ssr: { noExternal: ["@kevolution/sprout"] },
+    // They are TypeScript, also when they are installed from npm.
+    ssr: { noExternal: [/^@kevolution\//] },
   });
   try {
     return await task((path) => server.ssrLoadModule(path));
@@ -68,7 +70,7 @@ const askRename = async (ask, missing, candidates) => {
   }
 };
 
-const makeMigrations = (name, { models: modelsPath, dir }) =>
+const makeMigrations = (name, { models: modelsPath, dir, drop }) =>
   withLoader(async (load) => {
     if (name && !/^\w+$/.test(name)) throw new Error("The name can only have letters, numbers and _");
 
@@ -101,7 +103,7 @@ const makeMigrations = (name, { models: modelsPath, dir }) =>
     try {
       while (!migration) {
         try {
-          migration = await migrate(previous, current, hints);
+          migration = await migrate(previous, current, hints, { drop });
         } catch (error) {
           if (error.code !== "missing_hints") throw error;
           const unsupported = error.missingHints.find((hint) => hint.type !== "rename_or_create");
@@ -115,14 +117,21 @@ const makeMigrations = (name, { models: modelsPath, dir }) =>
       prompt.close();
     }
 
-    const { statements, lost } = migration;
-    if (statements.length === 0) return console.log("No changes in the models");
+    const { statements, lost, orphans, snapshot } = migration;
+    const saveSnapshot = () => writeFileSync(snapshotPath, `${JSON.stringify(snapshot, null, 2)}\n`);
+    if (orphans.length > 0) {
+      console.log(`Kept with their data, although their models are gone: ${orphans.join(", ")}. Use --drop to delete them`);
+    }
+    if (statements.length === 0) {
+      if (orphans.length > 0) saveSnapshot();
+      return console.log("There is nothing to change in the database");
+    }
 
     const number = String(Math.max(0, ...numbers) + 1).padStart(4, "0");
     const file = join(dir, `${number}_${name ?? (isFirst ? "initial" : "auto")}.sql`);
     mkdirSync(dir, { recursive: true });
     writeFileSync(file, `${statements.join("\n")}\n`, { flag: "wx" });
-    writeFileSync(snapshotPath, `${JSON.stringify(current, null, 2)}\n`);
+    saveSnapshot();
     console.log(`Created ${file}`);
 
     if (lost.length > 0) console.warn(`Warning: applying it deletes the data of ${lost.join(", ")}`);
@@ -173,7 +182,7 @@ const createSuperuser = async (databaseId, { models: modelsPath, local }) => {
 try {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
-    options: { models: { type: "string" }, dir: { type: "string", default: "migrations" }, local: { type: "boolean" }, help: { type: "boolean", short: "h" } },
+    options: { models: { type: "string" }, dir: { type: "string", default: "migrations" }, local: { type: "boolean" }, drop: { type: "boolean" }, help: { type: "boolean", short: "h" } },
   });
   const [command, name, ...rest] = positionals;
 

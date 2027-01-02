@@ -1,3 +1,5 @@
+// @ts-ignore: it needs Node's types
+import { DatabaseSync } from "node:sqlite";
 import { expect, test } from "vitest";
 import { adaptToD1, migrate, modelsIn, renameCandidates, snapshotOf } from "../migrations/generate";
 import { Model } from "../models";
@@ -26,7 +28,7 @@ test("never uses CASCADE and indexes the relations", async () => {
   expect(sql).not.toMatch(/CASCADE/i);
   expect(sql).toContain("REFERENCES `cliente`(`id`)");
   expect(sql).toContain("CREATE INDEX `factura_cliente_id_idx`");
-  expect(await migrate(current, current)).toEqual({ statements: [], lost: [] });
+  expect(await migrate(current, current)).toMatchObject({ statements: [], lost: [], orphans: [] });
 });
 
 test("rejects a required field without a default", async () => {
@@ -72,9 +74,53 @@ test("reports the data it deletes, also when the table is recreated", async () =
     static meta = { table: "cosa" };
     a = new TextField({ unique: true });
   }
-  expect((await migrate(...(await snapshots({ Antes }, { Vacio })))).lost).toEqual(["cosa.a"]);
-  expect((await migrate(...(await snapshots({ Unico }, { Vacio })))).lost).toEqual(["cosa.a"]);
-  expect((await migrate(...(await snapshots({ Antes }, {})))).lost).toEqual(["cosa"]);
+  const drop = async (before: object, after: object) => migrate(...(await snapshots(before, after)), [], { drop: true });
+  expect((await drop({ Antes }, { Vacio })).lost).toEqual(["cosa.a"]);
+  expect((await drop({ Unico }, { Vacio })).lost).toEqual(["cosa.a"]);
+  expect((await drop({ Antes }, {})).lost).toEqual(["cosa"]);
+
+  await expect(migrate(...(await snapshots({ Antes }, { Vacio })))).rejects.toThrow("deletes the data of cosa.a");
+});
+
+test("keeps the tables of the models that are gone until it is told to drop them", async () => {
+  class Nueva extends Model {
+    static meta = { table: "nueva" };
+  }
+  const { Cliente, Factura } = models;
+  const isNew = (table: string) => ({ type: "create", kind: "table", entity: ["public", table] }) as const;
+  const [before, after] = await snapshots({ Cliente, Factura }, { Nueva });
+
+  const first = await migrate(before, after, [isNew("nueva")]);
+  expect(first.statements).toEqual([expect.stringMatching(/^CREATE TABLE `nueva`/)]);
+  expect(first.orphans.toSorted()).toEqual(["cliente", "factura"]);
+
+  // What is stored goes through JSON. It doesn't ask again whether the next table was one of them.
+  const stored = JSON.parse(JSON.stringify(first.snapshot));
+  class Otra extends Nueva {
+    static override meta = { table: "otra" };
+  }
+  const next = await snapshotOf(modelsIn({ Nueva, Otra }), stored);
+  const second = await migrate(stored, next);
+  expect(second.statements).toEqual([expect.stringMatching(/^CREATE TABLE `otra`/)]);
+  expect(second.orphans).toEqual([]);
+
+  // The model can come back, with its data.
+  const back = await snapshotOf(modelsIn({ Nueva, Otra, Cliente, Factura }), second.snapshot);
+  const third = await migrate(second.snapshot, back);
+  expect(third).toMatchObject({ statements: [], orphans: [] });
+  expect(third.snapshot.kept).toBeUndefined();
+
+  const dropped = await migrate(second.snapshot, next, [], { drop: true });
+  expect(dropped.lost.toSorted()).toEqual(["cliente", "factura"]);
+  expect(dropped.statements.join("\n")).toContain("DROP TABLE `cliente`");
+  expect(dropped.snapshot.kept).toBeUndefined();
+
+  // Also with records that reference each other.
+  const db = new DatabaseSync(":memory:", { enableForeignKeyConstraints: true });
+  for (const sql of (await migrate(await snapshotOf([]), back)).statements) db.exec(sql);
+  db.exec("INSERT INTO cliente (nombre, nit) VALUES ('Ana', '900123456-7')");
+  db.exec("INSERT INTO factura (numero, cliente_id, total, creada) VALUES ('F-1', 1, 1, 1)");
+  db.exec(`BEGIN; ${dropped.statements.join("\n")} COMMIT`);
 });
 
 test("asks about renames and keeps the data when they are confirmed", async () => {

@@ -3,7 +3,10 @@ import { authModels, userModelIn } from "../auth/models";
 import { modelsIn as appModelsIn } from "../models/registry";
 import { tableOf, type AnyModel } from "../models/table";
 
-export type Snapshot = Awaited<ReturnType<typeof generateDrizzleJson>>;
+export type Snapshot = Awaited<ReturnType<typeof generateDrizzleJson>> & {
+  /** Tables whose models are gone. They stay in the database, and in the snapshot to be able to drop them later. */
+  kept?: string[];
+};
 
 /** The models of an app and, if one is the user, the ones that authentication needs. */
 export const modelsIn = (module: Record<string, unknown>): AnyModel[] => {
@@ -54,7 +57,7 @@ export const renameCandidates = (previous: Snapshot, current: Snapshot, hints: H
       ? tablesOf(snapshot).map((entity) => entity.name)
       : columnsOf(snapshot).flatMap((entity) => (entity.table === inTable ? [entity.name] : []));
 
-  const taken = new Set(names(current, table!));
+  const taken = new Set([...names(current, table!), ...(column === undefined ? (previous.kept ?? []) : [])]);
   for (const h of hints) if (h.type === "rename" && h.kind === missing.kind) taken.add(h.from.at(-1)!);
   return names(previous, nameBefore(hints, "table", [table!])).filter((name) => !taken.has(name));
 };
@@ -62,12 +65,34 @@ export const renameCandidates = (previous: Snapshot, current: Snapshot, hints: H
 export interface Migration {
   /** Empty if nothing changed. */
   statements: string[];
-  /** Tables and columns whose data is deleted. */
+  /** Tables and columns whose data is deleted. Only with `drop`. */
   lost: string[];
+  /** Tables that now have no model, and are kept. */
+  orphans: string[];
+  /** What to compare with the next time. */
+  snapshot: Snapshot;
 }
 
-/** The SQL that takes the database from one snapshot to the other. */
-export const migrate = async (previous: Snapshot, current: Snapshot, hints: Hint[] = []): Promise<Migration> => {
+/** The snapshot with some tables of the previous one, so Drizzle doesn't delete them. */
+const keepTables = (current: Snapshot, previous: Snapshot, tables: string[]): Snapshot => {
+  const known = new Set(tablesOf(current).map(({ name }) => name));
+  const kept = tables.filter((name) => !known.has(name));
+  if (kept.length === 0) return current;
+  const entities = previous.ddl.filter((entity) => kept.includes("table" in entity ? entity.table : entity.name));
+  return { ...current, ddl: [...current.ddl, ...entities], kept } as Snapshot;
+};
+
+/**
+ * The SQL that takes the database from one snapshot to the other. A model that is gone leaves its table as it was,
+ * and a field that is gone is an error: only `drop` deletes data.
+ */
+export const migrate = async (
+  previous: Snapshot,
+  next: Snapshot,
+  hints: Hint[] = [],
+  { drop = false } = {},
+): Promise<Migration> => {
+  const current = drop ? next : keepTables(next, previous, previous.kept ?? []);
   const statements = adaptToD1(await generateMigration(previous, current, { hints }));
 
   const oldTables = new Set(tablesOf(previous).map(({ name }) => name));
@@ -90,5 +115,18 @@ export const migrate = async (previous: Snapshot, current: Snapshot, hints: Hint
 
   const lostTables = [...oldTables].filter((name) => !keptTables.has(name));
   const lostColumns = [...oldColumns].filter((name) => !keptColumns.has(name) && !lostTables.includes(name.split(".")[0]!));
-  return { statements, lost: [...lostTables, ...lostColumns] };
+  if (drop) return { statements, lost: [...lostTables, ...lostColumns], orphans: [], snapshot: current };
+
+  if (lostColumns.length > 0) {
+    throw new Error(`This deletes the data of ${lostColumns.join(", ")}. If that is what you want, run it again with --drop`);
+  }
+  if (lostTables.length === 0) return { statements, lost: [], orphans: [], snapshot: current };
+  // Known only now, because one of them could have been renamed instead.
+  const kept = keepTables(next, previous, [...(previous.kept ?? []), ...lostTables]);
+  return {
+    statements: adaptToD1(await generateMigration(previous, kept, { hints })),
+    lost: [],
+    orphans: lostTables,
+    snapshot: kept,
+  };
 };
