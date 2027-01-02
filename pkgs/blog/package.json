@@ -1,0 +1,34 @@
+{
+  "name": "@kevolution/sprout-blog",
+  "version": "0.0.1",
+  "private": false,
+  "type": "module",
+  "files": [
+    "*.ts",
+    "*.tsx",
+    "theme.css",
+    "tsconfig.json",
+    "!vitest.config.ts"
+  ],
+  "exports": {
+    ".": "./index.ts",
+    "./admin": "./admin.tsx",
+    "./models": "./models.ts",
+    "./theme.css": "./theme.css"
+  },
+  "scripts": {
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "markdown-it": "15.2.2"
+  },
+  "peerDependencies": {
+    "@kevolution/sprout": "workspace:^",
+    "hono": "^5.0.0"
+  },
+  "devDependencies": {
+    "@kevolution/sprout": "workspace:*",
+    "hono": "^5.0.0",
+    "vitest": "5.1.2"
+  }
+}
