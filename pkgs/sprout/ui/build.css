@@ -1,0 +1,4 @@
+/* The stylesheet of /admin, /login and /logout. `pnpm build:css` compiles it into stylesheet.ts. */
+@import "tailwindcss" source(none);
+@import "./theme.css";
+@source "../admin";

@@ -18,6 +18,7 @@
     "src",
     "cloudflare.config.ts",
     ".cloudflare/types",
-    "../pkgs/sprout"
+    "../pkgs/sprout",
+    "../pkgs/blog"
   ]
 }

@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [
+          "pkgs/blog/theme.css"
+        ],
+        "createdAt": "2026-12-30T22:32:07.259Z",
+        "reason": "Claude decided: the only match is the left border of blockquote, the usual mark of a quotation in an article, not a card"
+      }
+    ]
+  }
+}
