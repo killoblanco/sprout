@@ -1,5 +1,6 @@
 import type { Context, Handler } from "hono";
 import { html } from "hono/html";
+import type { Child } from "hono/jsx";
 import type { JSX } from "hono/jsx/jsx-runtime";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { stylesheet } from "../ui";
@@ -26,6 +27,8 @@ export class View {
   /** Assign it in `render()` if it depends on the data. */
   title: string;
   lang: string;
+  /** The one of `init()`, to write dates. */
+  timeZone = "UTC";
 
   /** What the pages with the styles of Sprout say after their title. */
   protected site = "Sprout";
@@ -41,6 +44,9 @@ export class View {
   render(c: Context): JSX.Element | Promise<JSX.Element> {
     throw new Error(`${this.constructor.name} must implement render()`);
   }
+
+  /** What to add to the `<head>`, such as `<meta name="description" content="..." />`. It runs after `render()`. */
+  head?(c: Context): Child;
 
   /** Answers the request. By default, with the page of `render()`. */
   respond(c: Context): Response | Promise<Response> {
@@ -71,6 +77,7 @@ export class View {
       const settings = settingsOf(c);
       const view = new this();
       view.lang = lang ?? settings.lang;
+      view.timeZone = settings.timeZone;
       view.auth = settings.auth;
       view.access = (await settings.auth?.access(c)) ?? null;
       const needed = requires.length > 0 ? requires : [view.requires];
@@ -124,6 +131,7 @@ export class View {
           lang={this.lang}
           styles={styles}
           icon={own ? favicon : undefined}
+          head={this.head?.(c)}
         >
           {content}
         </BaseTemplate>

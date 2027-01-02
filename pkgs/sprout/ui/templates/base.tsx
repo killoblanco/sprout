@@ -1,8 +1,8 @@
-import type { PropsWithChildren } from "hono/jsx";
+import type { Child, PropsWithChildren } from "hono/jsx";
 
-type BaseTemplateProps = PropsWithChildren<{ title: string; lang: string; styles?: readonly string[]; icon?: string }>;
+type BaseTemplateProps = PropsWithChildren<{ title: string; lang: string; styles?: readonly string[]; icon?: string; head?: Child }>;
 
-const BaseTemplate = ({ title, lang, styles = [], icon, children }: BaseTemplateProps) => {
+const BaseTemplate = ({ title, lang, styles = [], icon, head, children }: BaseTemplateProps) => {
   return (
     <html lang={lang}>
       <head>
@@ -13,6 +13,7 @@ const BaseTemplate = ({ title, lang, styles = [], icon, children }: BaseTemplate
         {styles.map((href) => (
           <link rel="stylesheet" href={href} />
         ))}
+        {head}
       </head>
       <body>{children}</body>
     </html>
