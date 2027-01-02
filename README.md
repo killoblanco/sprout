@@ -2,7 +2,7 @@
 
 A TypeScript web framework for Cloudflare Workers, built on [Hono](https://hono.dev) and inspired by Django.
 
-> **Early development.** Views, routing, models, forms, lists, authentication, roles, UI components and the admin work. The package is not on npm.
+> **Early development.** Views, routing, models, forms, lists, authentication, roles, UI components, the admin and plugins work. The package is not on npm.
 
 ## Example
 
@@ -74,11 +74,14 @@ invoices[0].customer.name; // "Ana"
 
 await Invoice.list({}, { sort: "-total", limit: 10, search: { text: "ana", in: ["customer.name"] } });
 await Invoice.where({ customerId: customer.id }).count();
+await Invoice.list({ total: { gte: 100000, lt: 200000 } }); // also with dates
 ```
 
 Searching ignores accents and capitals, and reads the whole table.
 
 Models use the D1 database bound as `DB`. After changing them, write the migration with `sprout makemigrations` and apply it with `cf d1 migrations apply`.
+
+A migration never deletes data unless you ask for it: if a model is gone, its table stays as it was, and if a field is gone, `makemigrations` stops and says so. `--drop` deletes both.
 
 ## Forms
 
@@ -104,6 +107,8 @@ export class NewInvoicePage extends FormView {
 ```ts
 urls.all("/invoices/new", NewInvoicePage.handler); // GET shows it, POST saves it
 ```
+
+A `TextField({ multiline: true })` is a `<textarea>`: its field has `multiline`, and its text is in `value` instead of `attributes`.
 
 To edit, add `record(c)`, which returns the record, or null to answer 404.
 
@@ -209,6 +214,37 @@ export class CustomerAdmin extends ModelAdmin {
 
 Sprout loads `src/models.ts` and `src/admin.tsx`, or the `index` of a folder with that name. If yours are in another place, pass them to `init()` as `models` and `admin`.
 
+## Plugins
+
+A plugin adds pages, and the admin of its models, to an app. The first one is a blog, [`@kevolution/sprout-blog`](pkgs/blog):
+
+```ts
+// models.ts
+import { BlogPost } from "@kevolution/sprout-blog/models";
+
+export class Post extends BlogPost {
+  static meta = { table: "post" };
+
+  author = new BelongsTo(() => User);
+  // and the fields that you want to add
+}
+```
+
+```ts
+// index.ts
+import { blog } from "@kevolution/sprout-blog";
+
+export default new Sprout().init({ urls, auth: {}, plugins: [blog({ path: "/blog" })] });
+```
+
+To add it to an app that is already deployed:
+
+1. Run `sprout makemigrations blog`. It only adds tables, so the data that you have stays the same. If you also removed or renamed models, it asks which is which.
+2. Commit the file that it writes.
+3. When you deploy, apply the migrations before publishing the code: `cf d1 migrations apply <id> && cf deploy`. If one fails, nothing is published.
+
+A plugin is a function that receives the models of the app and returns `{ title, urls, admin }`. Its models are grouped under its `title` in the menu of the admin. The app wins: its `urls` go first, and so does its `ModelAdmin` for the same model.
+
 ## Components
 
 `@kevolution/sprout/ui` has components with the look of [shadcn/ui](https://ui.shadcn.com). They are written as in React, but run on the server and send no JavaScript:
@@ -297,4 +333,5 @@ Then open the URL shown in the terminal.
 ## Structure
 
 - [`pkgs/sprout`](pkgs/sprout): the framework.
-- [`sandbox`](sandbox): a Worker app for trying it out.
+- [`pkgs/blog`](pkgs/blog): the blog, a plugin.
+- [`sandbox`](sandbox): a Worker app for trying them out.

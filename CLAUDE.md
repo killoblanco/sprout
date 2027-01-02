@@ -9,6 +9,7 @@ Sprout (`@kevolution/sprout`) is a TypeScript web framework on top of Hono 5, ta
 pnpm workspace:
 
 - `pkgs/sprout`: the framework.
+- `pkgs/blog`: `@kevolution/sprout-blog`, a blog as a plugin.
 - `sandbox`: a Worker app that consumes it through `workspace:*`, used to try the framework out. App-specific code goes here, not in the package.
 
 ## Commands
@@ -17,9 +18,9 @@ Run from the repo root:
 
 ```sh
 pnpm install
-pnpm --filter sandbox typecheck   # regenerates the Worker types, then tsc over sandbox AND pkgs/sprout
+pnpm --filter sandbox typecheck   # regenerates the Worker types, then tsc over sandbox AND pkgs/*
 pnpm --filter sandbox build
-pnpm --filter sandbox run deploy  # deploys to Cloudflare
+pnpm --filter sandbox run deploy  # migrates the real database and deploys to Cloudflare
 ```
 
 After changing a class or the theme in `pkgs/sprout`, compile the stylesheet again; a test fails if you forget:
@@ -28,10 +29,10 @@ After changing a class or the theme in `pkgs/sprout`, compile the stylesheet aga
 pnpm --filter @kevolution/sprout build:css   # writes ui/stylesheet.ts
 ```
 
-Tests of the package, with Vitest (there is no linter):
+Tests of the packages, with Vitest (there is no linter):
 
 ```sh
-pnpm --filter @kevolution/sprout test
+pnpm --filter "@kevolution/*" test
 pnpm --filter @kevolution/sprout exec vitest run -t "loads relations"   # a single test
 ```
 
@@ -41,7 +42,7 @@ From `sandbox/`:
 
 ```sh
 pnpm exec hono request / --runtime vite      # without --runtime vite it can't resolve cloudflare:workers nor app.css; same for `hono batch`. `hono routes` doesn't work here
-pnpm exec sprout makemigrations [name]       # writes migrations/NNNN_name.sql from src/models.ts
+pnpm exec sprout makemigrations [name]       # --drop to delete data; writes migrations/NNNN_name.sql from src/models.ts
 pnpm exec cf d1 migrations apply <id> --local   # <id> is the one of DB in cloudflare.config.ts
 pnpm exec sprout createsuperuser <id> --local   # without --local it changes the real database
 ```
@@ -74,11 +75,12 @@ A model is a class whose properties are fields (see `sandbox/src/models.ts`). Ev
 
 `models/database.ts` reads the D1 binding `DB`. It also reads the secret of the sessions, and it is the only file that imports `cloudflare:workers`, and it does so dynamically: `makemigrations` and the tests load the models in Node, where that module doesn't exist.
 
-`sprout makemigrations` (`cli.mjs`) loads the models with the Vite of the app and compares them with `migrations/snapshot.json`; the logic is in `migrations/generate.ts`. Nothing reachable from a Worker can import it, because it brings in `drizzle-kit`.
+`sprout makemigrations` (`cli.mjs`) loads the models with the Vite of the app and compares them with `migrations/snapshot.json`; the logic is in `migrations/generate.ts`. Without `--drop` it never deletes data: the tables of the models that are gone stay in the snapshot, listed in `kept`. Nothing reachable from a Worker can import it, because it brings in `drizzle-kit`.
 
 ### Lists
 
 - `Query` (`models/query.ts`) is immutable. Its filters add up, so what `where()` leaves out can't come back in `list()`, `get()` or `count()`.
+- A filter compares with equality, or with a range such as `{ gte: 1 }`, which leaves out the records without a value.
 - `resolvePath()` reads names such as `cliente.nombre`, through one relation at most. A whole relation can't be sorted or searched, because its text is written by `toString()`.
 - `models/search.ts` searches with `instr()` and nested `replace()`, not `LIKE`: D1 rejects patterns of more than 50 bytes, and doesn't know accents. The tests use another SQLite, so try the changes on local D1.
 - `ListView` only accepts from the URL the order of its own columns. It loads only the relations that it shows, because D1 allows 100 columns per result; a `{ header, cell }` loads all of them.
@@ -116,6 +118,15 @@ Better Auth says who someone is; the roles, which are Sprout's, what they can do
 - `UserAdmin` and `RoleAdmin` (`admin/auth-admins.tsx`) are only for superusers, whatever the permissions. A plain `ModelAdmin` for users, roles or the tables of Better Auth fails at startup: it could give anyone the superuser flag, or show password hashes.
 - There is a new `ModelAdmin` per request. Its `query()` limits the list, the totals, the form and the deletion.
 - `extraColumns()` receives the whole page of records, so it needs one query instead of one per row.
+
+### Plugins
+
+- A plugin (`plugin.ts`) is a function that `init()` calls once with the models of the app, and returns `title`, `urls` and `admin`. `withPlugins()` (`admin/admin.tsx`) leaves out its `ModelAdmin` for the models that the app already manages. The menu groups by model with `title`, so those stay in the group of the plugin. Users and roles have their own, "Access".
+- Its models have to be reachable from the `src/models.ts` of the app, because `makemigrations` only reads that file. That is why `Post extends BlogPost` is in the app, as `User extends AuthUser`, and `Category` is found through its relation.
+- `models.ts` of a plugin can't import its `index.ts`: the models are loaded in Node.
+- In the blog, everything public starts at `BlogPost.published()`. Never read posts for a public page in another way: drafts would leak in the feed, the search or the JSON. Only `PostPage` does it, after checking `post.update`.
+- Markdown is rendered with HTML off, in `markdown.ts`. Don't turn it on without a sanitizer.
+- The classes of `pkgs/blog` are compiled by the Tailwind of the app, with `theme.css`. In `admin.tsx`, use only the ones that `ui/stylesheet.ts` already has.
 
 ### UI
 
