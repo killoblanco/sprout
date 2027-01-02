@@ -1,12 +1,13 @@
 import type { SQLiteColumnBuilder } from "drizzle-orm/sqlite-core";
 import type { z } from "zod";
+import type { Text } from "../text";
 
 export interface FieldOptions<T> {
   null?: boolean;
   unique?: boolean;
-  /** Name shown to people, which can depend on the language. By default, the name of the property. */
-  label?: string | ((lang: string) => string);
-  help?: string;
+  /** Name shown to people. By default, the name of the property. */
+  label?: Text;
+  help?: Text;
   default?: T | (() => T);
 }
 

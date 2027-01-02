@@ -2,10 +2,11 @@ import { z } from "zod";
 import { BelongsToBase } from "../models/fields/belongs-to";
 import type Field from "../models/fields/field";
 import type { Locale } from "../models/fields/field";
-import { BooleanField, ChoiceFieldBase } from "../models/fields/fields";
+import { BooleanField, ChoiceFieldBase, TextField } from "../models/fields/fields";
 import type Model from "../models/model";
 import Query from "../models/query";
 import { columnKey, fieldsOf } from "../models/table";
+import { textIn } from "../models/text";
 import type { CreateInput, FieldKey, ModelClass, Row } from "../models/types";
 import { explain, messagesFor } from "./messages";
 
@@ -25,10 +26,12 @@ export interface FormField {
   help?: string;
   /** Whether several choices can be selected. Send them with the same name. */
   multiple: boolean;
+  /** Whether it is a long text, for a `<textarea>`. Its value is not in the attributes. */
+  multiline: boolean;
   /** What was written, or the current value. */
   value: string;
   errors: string[];
-  /** Ready for `<input {...attributes} />`, or for `<select>` if there are choices. */
+  /** Ready for `<input {...attributes} />`, for `<select>` if there are choices, or for `<textarea>` if it is `multiline`. */
   attributes: Record<string, string | number | boolean | undefined>;
   choices?: Choice[];
 }
@@ -183,14 +186,16 @@ class Form<T extends Model = any, K extends FieldKey<T> = any> {
     const { help, label = labelOf(String(name)) } = field.options;
     const selected = field.multiple ? value.split(",") : [value];
     const isCheckbox = field instanceof BooleanField.base;
+    const multiline = field instanceof TextField.base && field.options.multiline === true;
     const described = [help && `${id}-help`, errors.length > 0 && `${id}-errors`].filter(Boolean).join(" ");
     const options = choices[key]?.map((choice) => ({ ...choice, selected: selected.includes(choice.value) }));
 
     return {
       name: key,
-      label: typeof label === "function" ? label(locale.lang) : label,
-      help,
+      label: textIn(label, locale.lang),
+      help: help && textIn(help, locale.lang),
       multiple: field.multiple,
+      multiline,
       value,
       errors,
       choices: options,
@@ -198,7 +203,7 @@ class Form<T extends Model = any, K extends FieldKey<T> = any> {
         id,
         name: key,
         ...field.attributes(),
-        ...(isCheckbox ? { checked: value === "true" } : options ? {} : { value }),
+        ...(isCheckbox ? { checked: value === "true" } : options || multiline ? {} : { value }),
         required: !field.options.null && !isCheckbox && !field.multiple,
         "aria-invalid": errors.length > 0 ? "true" : undefined,
         "aria-describedby": described || undefined,

@@ -1,11 +1,12 @@
 import type { defaulted } from "./fields/field";
 import type Model from "./model";
+import type { Text } from "./text";
 
 export interface ModelMeta {
   /** Explicit because minifiers rename classes. */
   table: string;
   /** Name shown to people. */
-  label?: string;
+  label?: Text;
   /** Permissions besides view, create, update and delete: `{ approve: "Approve invoices" }`. */
   permissions?: Record<string, string>;
 }
@@ -46,7 +47,13 @@ type OptionalKey<V> = {
 export type CreateInput<T> = Omit<Columns<T>, OptionalKey<Columns<T>>> &
   Partial<Pick<Columns<T>, OptionalKey<Columns<T>>>>;
 
-export type Filter<T> = Partial<{ id: number } & Columns<T>>;
+/** A value to compare with. The records without a value are left out. */
+export type Range<V> = Partial<Record<"lt" | "lte" | "gt" | "gte", NonNullable<V>>>;
+
+/** `{ estado: "pagada" }`, or `{ total: { gte: 1000 } }` for numbers, dates and texts. */
+export type Filter<T> = Partial<Ranged<{ id: number } & Columns<T>>>;
+
+type Ranged<C> = { [K in keyof C]: NonNullable<C[K]> extends number | string | Date ? C[K] | Range<C[K]> : C[K] };
 
 type IsAny<T> = 0 extends 1 & T ? true : false;
 

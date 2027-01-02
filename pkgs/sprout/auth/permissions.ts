@@ -1,5 +1,6 @@
 import { labelOf } from "../forms/form";
 import type { AnyModel } from "../models/table";
+import { textIn } from "../models/text";
 import { authMessages } from "./messages";
 
 export const actions = ["view", "create", "update", "delete"] as const;
@@ -20,7 +21,7 @@ export const permissionsOf = (models: AnyModel[]): Map<string, Permission> => {
   const permissions = models.flatMap((model): Permission[] => {
     const { table, label: name = labelOf(table), permissions: own = {} } = model.meta;
     if (table === "admin") throw new Error('No model can use the table "admin": its permissions would be the ones of the admin');
-    const group = () => name;
+    const group = (lang: string) => textIn(name, lang);
     const wrong = Object.keys(own).find((name) => !/^\w+$/.test(name) || (actions as readonly string[]).includes(name));
     if (wrong) throw new Error(`"${wrong}" can't be the name of a permission of ${table}`);
 

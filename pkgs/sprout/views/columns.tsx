@@ -4,11 +4,12 @@ import type { Locale } from "../models/fields/field";
 import { DateTimeField, IntegerField } from "../models/fields/fields";
 import { isSortable, resolvePath } from "../models/query";
 import { fieldsOf, type AnyModel } from "../models/table";
+import { textIn } from "../models/text";
 import type { Column } from "../ui";
 
 const headerOf = (model: AnyModel, name: string, lang: string) => {
   const label = fieldsOf(model).get(name)?.options.label ?? (name === "id" ? "ID" : labelOf(name));
-  return typeof label === "function" ? label(lang) : label;
+  return textIn(label, lang);
 };
 
 /** The value of "numero" or "cliente.nombre" in a record. The relation has to be loaded. */

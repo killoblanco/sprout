@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, isNull, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, gte, isNull, lt, lte, type SQL } from "drizzle-orm";
 import { alias, type AnySQLiteColumn } from "drizzle-orm/sqlite-core";
 import { database } from "./database";
 import { BelongsToBase } from "./fields/belongs-to";
@@ -59,13 +59,24 @@ const hasText = ({ field }: Path) =>
 
 export const isSearchable = (path: Path) => hasText(path) && !path.field?.secret;
 
+const comparisons = { lt, lte, gt, gte };
+
 const conditions = (table: ModelTable, model: AnyModel, filter: object) =>
-  Object.entries(filter).map(([key, value]) => {
+  Object.entries(filter).flatMap(([key, value]): SQL[] => {
     const column = Object.hasOwn(table, key) ? table[key] : undefined;
     if (!column) throw new Error(`${model.meta.table} has no column "${key}"`);
     // Ignoring it would return every record.
     if (value === undefined) throw new Error(`Filter "${key}" of ${model.meta.table} is undefined`);
-    return value === null ? isNull(column) : eq(column, value);
+    if (value === null) return [isNull(column)];
+    // A range such as `{ gte: 1 }`. Dates and lists are values.
+    if (Object.getPrototypeOf(value) !== Object.prototype) return [eq(column, value)];
+    const ranges = Object.entries(value);
+    if (ranges.length === 0) throw new Error(`Filter "${key}" of ${model.meta.table} is empty`);
+    return ranges.map(([name, limit]) => {
+      if (!Object.hasOwn(comparisons, name)) throw new Error(`Filter "${key}" of ${model.meta.table} has no "${name}"`);
+      if (limit === undefined || limit === null) throw new Error(`Filter "${key}.${name}" of ${model.meta.table} has no value`);
+      return comparisons[name as keyof typeof comparisons](column, limit);
+    });
   });
 
 /** What to ask for. It is never modified: `where()` and `with()` return another one. */

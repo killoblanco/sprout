@@ -5,6 +5,7 @@ import Form, { saveRecord } from "../forms/form";
 import type { Row } from "../models";
 import Query from "../models/query";
 import { fieldsOf } from "../models/table";
+import type { Text } from "../models/text";
 import type { ColumnPath, FieldKey, FieldPath, FullRow, ModelClass, Sort } from "../models/types";
 import type { Column } from "../ui";
 import { metaOf } from "../views/meta";
@@ -14,7 +15,7 @@ import type { View } from "../views/view";
 export interface AdminMeta<M extends ModelClass<any> = ModelClass<any>> {
   model: M;
   /** Its name in the menu, such as "Facturas". By default, the `label` of the model. */
-  title?: string;
+  title?: Text;
   /** What the list shows: fields, or `{ header, cell }`. By default, the first six fields. */
   columns?: readonly (FieldPath<M["prototype"]> | Column<FullRow<M["prototype"]>>)[];
   /** The texts to search in. By default, there is no search. */

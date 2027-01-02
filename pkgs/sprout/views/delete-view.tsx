@@ -5,6 +5,7 @@ import { BelongsToBase } from "../models/fields/belongs-to";
 import { ProtectedError } from "../models/model";
 import Query from "../models/query";
 import { columnKey, fieldsOf, type AnyModel } from "../models/table";
+import { textIn } from "../models/text";
 import type { ModelMeta } from "../models/types";
 import { settingsOf } from "../settings";
 import { Alert, Button, Heading } from "../ui";
@@ -13,8 +14,8 @@ import { metaOf, type DeleteMeta } from "./meta";
 import { View, wantsJson } from "./view";
 
 /** The name of a model for people, inside a sentence. */
-export const nameOf = ({ label, table }: ModelMeta) => {
-  const name = label ?? labelOf(table);
+export const nameOf = ({ label, table }: ModelMeta, lang: string) => {
+  const name = textIn(label ?? labelOf(table), lang);
   // Not in an acronym, such as "NIT".
   return /^\p{Lu}\p{Lu}/u.test(name) ? name : name.charAt(0).toLowerCase() + name.slice(1);
 };
@@ -94,7 +95,7 @@ export class DeleteView extends View {
       return c.text("Method Not Allowed", 405, { Allow: "GET, HEAD, POST" });
     }
     const { model, title } = metaOf(this.constructor as typeof DeleteView);
-    this.title = title ?? uiMessages(this.lang).deleteTitle(nameOf(model.meta));
+    this.title = title ?? uiMessages(this.lang).deleteTitle(nameOf(model.meta, this.lang));
     this.target = await this.record(c);
     if (!this.target) return c.notFound();
 
@@ -124,7 +125,7 @@ export class DeleteView extends View {
       const count = totals.reduce((sum, total) => sum + total, 0);
       // How many there are is only for those who can see them.
       const visible = !this.auth || this.can(`${other.meta.table}.view`);
-      return count > 0 ? { label: other.meta.label ?? labelOf(other.meta.table), count: visible ? count : 0 } : null;
+      return count > 0 ? { label: textIn(other.meta.label ?? labelOf(other.meta.table), this.lang), count: visible ? count : 0 } : null;
     });
     return (await Promise.all(counts)).filter((dependent) => dependent !== null);
   }

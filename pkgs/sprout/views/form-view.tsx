@@ -6,6 +6,7 @@ import { messagesFor } from "../forms/messages";
 import type { Model, Row } from "../models";
 import { settingsOf } from "../settings";
 import { Alert, Button, Field } from "../ui";
+import { classes } from "../ui/components/props";
 import { metaOf, type FormMeta } from "./meta";
 import { View, wantsJson } from "./view";
 
@@ -50,7 +51,7 @@ export class FormView extends View {
     const wrong = fields.find((field) => field.errors.length > 0);
 
     return (
-      <div class="grid max-w-lg gap-6">
+      <div class={classes("grid gap-6", fields.some((field) => field.multiline) ? "max-w-3xl" : "max-w-lg")}>
         <h1 class="text-2xl font-semibold text-balance break-words">{this.title}</h1>
         {/* What is saved is rarely about who writes it, so the browser shouldn't suggest their data. */}
         <form method="post" novalidate autocomplete="off" class="grid gap-6">

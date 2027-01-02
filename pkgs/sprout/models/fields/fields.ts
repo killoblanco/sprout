@@ -9,9 +9,14 @@ interface RangeOptions<T> extends FieldOptions<T> {
   max?: number;
 }
 
+interface TextOptions extends RangeOptions<string> {
+  /** For long texts, with several lines. */
+  multiline?: boolean;
+}
+
 export const TextField = field(
   class TextField extends Field<string> {
-    constructor(override readonly options: RangeOptions<string> = {}) {
+    constructor(override readonly options: TextOptions = {}) {
       super(options);
     }
 
@@ -26,8 +31,14 @@ export const TextField = field(
       return text(name);
     }
 
-    override attributes() {
-      return { type: "text", minlength: this.options.min, maxlength: this.options.max };
+    override attributes(): Record<string, string | number | undefined> {
+      const { min, max, multiline } = this.options;
+      return { ...(multiline ? {} : { type: "text" }), minlength: min, maxlength: max };
+    }
+
+    /** Browsers send two characters per line break, but count one for the `maxlength`. */
+    override parse(text: string, _locale: Locale): unknown {
+      return this.options.multiline ? text.replace(/\r\n?/g, "\n") : text;
     }
   },
 );

@@ -66,6 +66,13 @@ const Choices = ({ field, autofocus }: { field: FormField; autofocus: boolean })
 };
 
 const Control = ({ field, autofocus }: { field: FormField; autofocus: boolean }) => {
+  if (field.multiline) {
+    return (
+      <Textarea {...field.attributes} rows={Number(field.attributes.maxlength ?? Infinity) > 1000 ? 16 : 3} autofocus={autofocus}>
+        {field.value}
+      </Textarea>
+    );
+  }
   if (!field.choices) return <Input {...field.attributes} autofocus={autofocus} />;
   return (
     <Select {...field.attributes} autofocus={autofocus}>
